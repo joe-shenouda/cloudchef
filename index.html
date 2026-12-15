@@ -44,6 +44,7 @@
     <div class="export-wrap">
       <button id="export-btn" class="ghost-btn hidden" title="Export current filtered view">⇩ Export</button>
       <div id="export-menu" class="export-menu hidden">
+        <button id="export-report-btn">Case report  <span class="ext-hint">HTML</span></button>
         <button data-format="json">JSON  <span class="ext-hint">pretty</span></button>
         <button data-format="ndjson">NDJSON  <span class="ext-hint">streamable</span></button>
         <button data-format="csv">CSV  <span class="ext-hint">spreadsheet</span></button>
@@ -107,6 +108,13 @@
             <span class="ex-meta">10 events · KeyVault, NSG, RBAC, SQL delete</span>
           </span>
         </button>
+        <button class="demo-btn" id="demo-data-btn" title="Load a built-in synthetic attack scenario - no file needed">
+          <span class="ex-icon" style="color:#22c55e">&#9654;</span>
+          <span class="ex-text">
+            <span class="ex-name">Demo attack scenario</span>
+            <span class="ex-meta">25 synthetic CloudTrail events - no file needed</span>
+          </span>
+        </button>
       </div>
     </section>
 
@@ -137,6 +145,15 @@
     <section class="widget">
       <div class="widget-header"><span>High-Risk Operations</span></div>
       <ul id="top-risk" class="metric-list"><li class="muted">—</li></ul>
+    </section>
+
+    <section class="widget findings-widget">
+      <div class="widget-header">
+        <span>Detection Findings</span>
+        <span id="findings-count" class="badge">0</span>
+      </div>
+      <div id="findings-score" class="findings-score muted">Load or drop a log to run detections</div>
+      <ul id="findings-list" class="findings-list"><li class="muted">No data yet</li></ul>
     </section>
   </aside>
 
@@ -189,5 +206,6 @@
 </main>
 
 <script src="app.js"></script>
+<script src="findings.js"></script>
 </body>
 </html>

@@ -64,6 +64,43 @@ Quickly filter out background noise on-the-fly. The custom parsing engine separa
 
 ---
 
+## 🛡️ Detection findings (v3.0)
+
+After a log is loaded, CloudChef runs a built-in detection engine over the normalised events (100% locally) and shows a **Detection Findings** panel in the sidebar with a **risk score (0-100)** and severity chips.
+
+What it looks for:
+
+- **Root console login** - the root identity signed in (critical).
+- **Audit trail tampered with** - StopLogging / DeleteTrail / diagnostic or detector changes (critical).
+- **MFA disabled or reset** - factors removed or reset for an identity.
+- **New credentials created** - access keys, login profiles, API tokens, app passwords.
+- **Privilege or policy change** - attached or inline policies, role assignments, group membership.
+- **Public exposure change** - bucket policies/ACLs or public access settings changed.
+- **Brute force** - 3+ failed sign-ins from the same source IP.
+- **Access denied burst** - 5+ failed API calls from one source (permission probing).
+- **Bulk data access** - 8+ read/download operations by one identity (collection / exfiltration signal).
+- **Destructive operations** - deletes and terminations.
+- **Sensitive changes during off-hours** - privileged/destructive actions between 00:00 and 05:00 UTC.
+
+Click any finding to instantly filter the timeline and histogram to the matching events. The score grows with severity and event count (40/25/12/5 points for critical/high/medium/low, scaled by log2 of the event count, capped at 100); levels: Elevated, High, Critical.
+
+## 📄 Case report (HTML)
+
+Open the **Export** menu and choose **Case report (HTML)**. CloudChef builds a self-contained, print-friendly incident report and downloads it as a single HTML file containing:
+
+- header with generation time, source provider and risk score;
+- summary stats (events, actors, source IPs, high-risk operations, detections);
+- every finding with severity, description, event count and evidence;
+- top source IPs, top actors and high-risk operations;
+- the timeline (first 300 events);
+- a footer confirming the report was generated locally.
+
+Press **Print / Save as PDF** in the browser to archive it as PDF. Treat the report as sensitive: it contains identities, IP addresses and event details.
+
+## ▶ Demo attack scenario
+
+No log file at hand? Click **Demo attack scenario** in the *Try Example Logs* card. It loads 25 synthetic AWS CloudTrail events (stolen root credentials, backdoor key, public bucket policy, disabled trail, bulk S3 reads, brute force, permission probing) so you can see the full pipeline - findings, risk score and case report - in one click. Nothing is fetched from the network; the events are generated in the browser.
+
 ## 📦 Getting Started & Local Hosting
 
 Because this layout utilizes standard frontend files, it features zero hosting overhead. The utility runs perfectly directly out of a single flat local folder.
@@ -76,6 +113,7 @@ cloudchef/
 ├── style.css           # Dark theme layout and status styles
 ├── app.js              # Timeline, filters, inspector and export logic
 ├── parser.worker.js    # Background parser that normalises and indexes log records
+├── findings.js         # Detection rules, risk score, case report and demo scenario
 ├── examples/           # Sample exports to try the console right away
 │   ├── aws-cloudtrail-sample.json
 │   ├── okta-system-log-sample.json

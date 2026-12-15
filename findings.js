@@ -1,0 +1,275 @@
+/* ============================================================
+   CloudChef - findings engine (v3.0)
+   Detection rules run 100% in the browser on the normalised log
+   records. Also provides the Case Report export and the built-in
+   demo attack scenario. Read-only: nothing ever leaves the page.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var SEV = {
+    critical: { label: 'CRITICAL', weight: 40 },
+    high:     { label: 'HIGH',     weight: 25 },
+    medium:   { label: 'MEDIUM',   weight: 12 },
+    low:      { label: 'LOW',      weight: 5 }
+  };
+  var state = { findings: [], score: 0, level: 'Low' };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function act(r) { return String(r.__action || ''); }
+  function actorQuery(a) { return (a && a !== '\u2014') ? 'actor:"' + String(a).replace(/"/g, '') + '"' : ''; }
+  function ipQuery(ip) { return (ip && ip !== '\u2014') ? 'ip:' + ip : ''; }
+  function evOf(r) { return (r.__actor || '\u2014') + ' @ ' + (r.__ip || '\u2014') + ' \u00b7 ' + (r.__time || '\u2014'); }
+  function isFailure(r) {
+    if (r.errorCode || r.errorMessage) return true;
+    if (r.outcome && r.outcome.result && /FAILURE|DENY/i.test(String(r.outcome.result))) return true;
+    if (r.resultType && /fail/i.test(String(r.resultType))) return true;
+    if (r.status && typeof r.status === 'object' && /fail/i.test(String(r.status.value || ''))) return true;
+    return false;
+  }
+  function groupBy(arr, keyFn) {
+    var m = new Map();
+    for (var i = 0; i < arr.length; i++) {
+      var k = keyFn(arr[i]);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(arr[i]);
+    }
+    return m;
+  }
+
+  var RX = {
+    loginLike: /consolelogin|signin|login|authenticate|session.*start|user\.session\.start/i,
+    mfa: /deactivate.?mfa|delete.?virtual.?mfa|delete.?mfa|disable.?mfa|mfa.*(reset|deactivat|disabl|bypass)|user\.mfa\.factor\.(deactivate|reset|suspend)|factor.*(reset|deactivat)/i,
+    creds: /createaccesskey|createloginprofile|createservicespecificcredential|user\.api_token\.create|addserviceprincipalcredentials|createapppassword|create.*(api.?key|secret.?key|client.?secret)/i,
+    priv: /attach(user|role|group|policy)policy|put(user|role|group)policy|createpolicyversion|addusertogroup|add member to role|roleassignments\/write|set-azroleassignment|create.*roleassignment/i,
+    tamper: /stoplogging|deletetrail|updatetrail|deletedetector|updatedetector|diagnosticsettings\/delete|delete.*activitylogalert|delete.*flowlog|stop.*logging/i,
+    public: /putbucketpolicy|putbucketacl|putobjectacl|putaccountpublicaccessblock|deletepublicaccessblock|set-azstoragecontaineracl|allowblobpublicaccess/i,
+    destructive: /delete(bucket|objects?|user|role|policy|trail|dbinstance|dbcluster|cluster|snapshot|table|cachecluster|vault|key|secret|group|queue|topic|function|stack)|terminateinstances|drop\s+table|purge/i,
+    readLike: /getobject|listobjects|download|export|getsecretvalue|downloadcredentials|read|select.*from|listbuckets/i
+  };
+
+  function analyze() {
+    var logs = window.allLogs || [];
+    var findings = [];
+    if (!logs.length) { state.findings = []; state.score = 0; state.level = 'Low'; render(); return; }
+
+    var hits = logs.filter(function (r) {
+      if (!RX.loginLike.test(act(r))) return false;
+      var u = r.userIdentity || {};
+      if (String(u.type) === 'Root' || /:root$/i.test(String(u.arn || ''))) return true;
+      return /^root$/i.test(String(r.__actor || ''));
+    });
+    if (hits.length) findings.push({ severity: 'critical', title: 'Root console login', count: hits.length,
+      detail: 'The root identity signed in. Root access bypasses permission boundaries and should only be used as break-glass.',
+      evidence: evOf(hits[0]), query: ipQuery(hits[0].__ip) || 'consolelogin' });
+
+    hits = logs.filter(function (r) { return RX.mfa.test(act(r)); });
+    if (hits.length) findings.push({ severity: 'high', title: 'MFA disabled or reset', count: hits.length,
+      detail: 'Multi-factor authentication was turned off or reset for an identity. Attackers do this to keep access with just a password.',
+      evidence: evOf(hits[0]), query: actorQuery(hits[0].__actor) });
+
+    hits = logs.filter(function (r) { return RX.creds.test(act(r)); });
+    if (hits.length) findings.push({ severity: 'high', title: 'New credentials created', count: hits.length,
+      detail: 'A new access key, password or API token was created. Often used to persist access after an initial compromise.',
+      evidence: evOf(hits[0]), query: actorQuery(hits[0].__actor) });
+
+    hits = logs.filter(function (r) { return RX.priv.test(act(r)); });
+    if (hits.length) findings.push({ severity: 'high', title: 'Privilege or policy change', count: hits.length,
+      detail: 'A policy or role attachment was changed, which can grant wider permissions to an identity or resource.',
+      evidence: evOf(hits[0]), query: actorQuery(hits[0].__actor) });
+
+    hits = logs.filter(function (r) { return RX.tamper.test(act(r)); });
+    if (hits.length) findings.push({ severity: 'critical', title: 'Audit trail tampered with', count: hits.length,
+      detail: 'Logging was stopped, a trail was deleted or updated, or an alert/diagnostic setting was removed - classic anti-forensics.',
+      evidence: evOf(hits[0]), query: actorQuery(hits[0].__actor) });
+
+    hits = logs.filter(function (r) { return RX.public.test(act(r)); });
+    if (hits.length) findings.push({ severity: 'high', title: 'Public exposure change', count: hits.length,
+      detail: 'A bucket or storage ACL/policy was changed. Verify it did not open data to the public internet.',
+      evidence: evOf(hits[0]), query: actorQuery(hits[0].__actor) });
+
+    hits = logs.filter(function (r) { return RX.destructive.test(act(r)); });
+    if (hits.length) findings.push({ severity: 'medium', title: 'Destructive operations', count: hits.length,
+      detail: 'Resources were deleted or terminated. Check whether this was planned change or impact from an attacker.',
+      evidence: evOf(hits[0]), query: actorQuery(hits[0].__actor) });
+
+    var fails = logs.filter(function (r) { return RX.loginLike.test(act(r)) && isFailure(r); });
+    var byIp = groupBy(fails, function (r) { return (r.__ip && r.__ip !== '\u2014') ? r.__ip : (r.__actor || 'unknown'); });
+    var bursts = [];
+    byIp.forEach(function (arr, key) { if (arr.length >= 3) bursts.push([key, arr]); });
+    bursts.sort(function (a, b) { return b[1].length - a[1].length; });
+    bursts.slice(0, 5).forEach(function (b) {
+      findings.push({ severity: 'high', title: 'Brute force: ' + b[1].length + ' failed sign-ins from ' + b[0], count: b[1].length,
+        detail: 'Repeated failed authentication attempts from one source suggest password guessing or credential stuffing.',
+        evidence: evOf(b[1][0]), query: /^\d/.test(b[0]) || b[0].indexOf(':') >= 0 ? 'ip:' + b[0].replace(/:.*/, '') : actorQuery(b[0]) });
+    });
+
+    var denied = logs.filter(function (r) { return isFailure(r) && !RX.loginLike.test(act(r)); });
+    var bySrc = groupBy(denied, function (r) { return (r.__ip && r.__ip !== '\u2014') ? r.__ip : (r.__actor || 'unknown'); });
+    var dbursts = [];
+    bySrc.forEach(function (arr, key) { if (arr.length >= 5) dbursts.push([key, arr]); });
+    dbursts.sort(function (a, b) { return b[1].length - a[1].length; });
+    dbursts.slice(0, 3).forEach(function (b) {
+      var isIp = /^\d/.test(b[0]);
+      findings.push({ severity: 'medium', title: 'Access denied burst: ' + b[1].length + ' failed calls from ' + b[0], count: b[1].length,
+        detail: 'Many denied API calls from one source. This is typical for permission probing or an attacker testing stolen credentials.',
+        evidence: evOf(b[1][0]), query: isIp ? 'ip:' + b[0] : actorQuery(b[0]) });
+    });
+
+    var reads = logs.filter(function (r) { return RX.readLike.test(act(r)) && !RX.destructive.test(act(r)); });
+    var byActor = groupBy(reads, function (r) { return r.__actor || '\u2014'; });
+    var rbursts = [];
+    byActor.forEach(function (arr, key) { if (arr.length >= 8) rbursts.push([key, arr]); });
+    rbursts.sort(function (a, b) { return b[1].length - a[1].length; });
+    rbursts.slice(0, 3).forEach(function (b) {
+      findings.push({ severity: 'high', title: 'Bulk data access: ' + b[1].length + ' reads by ' + b[0], count: b[1].length,
+        detail: 'A single identity performed many read or download operations - consistent with collection or exfiltration.',
+        evidence: evOf(b[1][0]), query: actorQuery(b[0]) });
+    });
+
+    var off = logs.filter(function (r) {
+      if (!r.__ts) return false;
+      var a = act(r);
+      if (!(RX.priv.test(a) || RX.tamper.test(a) || RX.creds.test(a) || RX.destructive.test(a))) return false;
+      var h = new Date(r.__ts).getUTCHours();
+      return h >= 0 && h < 5;
+    });
+    if (off.length) findings.push({ severity: 'low', title: 'Sensitive changes during off-hours (00:00-05:00 UTC)', count: off.length,
+      detail: 'Privileged or destructive changes at unusual hours can indicate an attacker operating from another time zone.',
+      evidence: evOf(off[0]), query: actorQuery(off[0].__actor) });
+
+    findings.sort(function (a, b) { return SEV[b.severity].weight - SEV[a.severity].weight || b.count - a.count; });
+    var pts = 0;
+    findings.forEach(function (f) { pts += SEV[f.severity].weight * (1 + Math.log2(Math.max(1, f.count))); });
+    state.findings = findings;
+    state.score = Math.min(100, Math.round(pts));
+    state.level = state.score >= 70 ? 'Critical' : state.score >= 45 ? 'High' : state.score >= 20 ? 'Elevated' : 'Low';
+    render();
+  }
+
+  function render() {
+    var list = document.getElementById('findings-list');
+    var badge = document.getElementById('findings-count');
+    var meta = document.getElementById('findings-score');
+    if (!list) return;
+    if (badge) badge.textContent = String(state.findings.length);
+    if (meta) {
+      if (!(window.allLogs || []).length) { meta.textContent = 'Load or drop a log to run detections'; meta.className = 'findings-score muted'; }
+      else { meta.textContent = 'Risk score ' + state.score + '/100  -  ' + state.level + '  (' + state.findings.length + ' finding' + (state.findings.length === 1 ? '' : 's') + ')'; meta.className = 'findings-score lvl-' + state.level.toLowerCase(); }
+    }
+    if (!state.findings.length) { list.innerHTML = '<li class="muted">' + ((window.allLogs || []).length ? 'No suspicious patterns detected' : 'No data yet') + '</li>'; return; }
+    list.innerHTML = state.findings.map(function (f, i) {
+      return '<li class="finding-item sev-' + f.severity + '" data-idx="' + i + '" title="Click to filter the timeline">' +
+        '<div class="fi-head"><span class="sev-chip sev-' + f.severity + '">' + SEV[f.severity].label + '</span>' +
+        '<span class="fi-title">' + esc(f.title) + '</span></div>' +
+        '<div class="fi-desc">' + esc(f.detail) + '</div>' +
+        '<div class="fi-meta">' + f.count + ' event' + (f.count === 1 ? '' : 's') + ' - e.g. ' + esc(f.evidence) + '</div></li>';
+    }).join('');
+    Array.prototype.forEach.call(list.querySelectorAll('.finding-item'), function (li) {
+      li.addEventListener('click', function () {
+        var f = state.findings[parseInt(li.getAttribute('data-idx'), 10)];
+        if (!f || !f.query) return;
+        var input = document.getElementById('master-search');
+        input.value = f.query;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+  }
+
+  function reset() { state.findings = []; state.score = 0; state.level = 'Low'; render(); }
+
+  function buildCaseReport() {
+    var logs = window.allLogs || [];
+    var m = window.metrics || {};
+    var provider = (window.currentProvider && window.currentProvider.label) || 'Unknown source';
+    var now = new Date();
+    var maxRows = 300;
+    var rows = logs.slice(0, maxRows).map(function (r) {
+      return '<tr><td>' + esc(r.__time) + '</td><td>' + esc(r.__actor) + '</td><td>' + esc(r.__action) + '</td><td>' + esc(r.__ip) + '</td></tr>';
+    }).join('');
+    var fHtml = state.findings.length ? state.findings.map(function (f) {
+      return '<div class="f sev-' + f.severity + '"><div class="fh"><span class="chip sev-' + f.severity + '">' + SEV[f.severity].label + '</span> <b>' + esc(f.title) + '</b> <span class="cnt">' + f.count + ' event' + (f.count === 1 ? '' : 's') + '</span></div><p>' + esc(f.detail) + '</p><div class="ev">Evidence: ' + esc(f.evidence) + '</div></div>';
+    }).join('') : '<p class="muted">No suspicious patterns were detected.</p>';
+    var top = function (arr, title) {
+      if (!arr || !arr.length) return '';
+      return '<h3>' + title + '</h3><table><tr><th>Value</th><th>Events</th></tr>' + arr.map(function (p) { return '<tr><td>' + esc(p[0]) + '</td><td>' + p[1] + '</td></tr>'; }).join('') + '</table>';
+    };
+    var css = 'body{font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;margin:0;background:#f8fafc}main{max-width:980px;margin:0 auto;padding:34px 26px 60px}h1{margin:0 0 4px;font-size:26px}h2{font-size:17px;margin:28px 0 10px;border-bottom:2px solid #e2e8f0;padding-bottom:5px}h3{font-size:14px;margin:18px 0 6px;color:#334155}.sub{color:#64748b;font-size:13px}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.stat{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:9px 14px;min-width:110px}.stat b{display:block;font-size:19px}.stat span{font-size:12px;color:#64748b}.f{background:#fff;border:1px solid #e2e8f0;border-left:4px solid #eab308;border-radius:8px;padding:10px 14px;margin:8px 0;break-inside:avoid}.f.sev-critical{border-left-color:#dc2626}.f.sev-high{border-left-color:#ea580c}.f.sev-medium{border-left-color:#ca8a04}.f.sev-low{border-left-color:#0284c7}.f p{margin:6px 0}.fh{font-size:14px}.cnt{color:#64748b;font-size:12px}.ev{color:#64748b;font-size:12px}.chip{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.4px;border-radius:5px;padding:2px 7px;color:#fff;background:#64748b}.chip.sev-critical{background:#dc2626}.chip.sev-high{background:#ea580c}.chip.sev-medium{background:#ca8a04}.chip.sev-low{background:#0284c7}table{border-collapse:collapse;width:100%;font-size:12.5px;background:#fff}th,td{border:1px solid #e2e8f0;padding:5px 8px;text-align:left;vertical-align:top}th{background:#f1f5f9}tbody tr:nth-child(even){background:#f8fafc}.muted{color:#64748b}.foot{margin-top:28px;color:#94a3b8;font-size:12px;border-top:1px solid #e2e8f0;padding-top:10px}@media print{body{background:#fff}.stat,.f,table{break-inside:avoid}}';
+    var html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CloudChef Case Report - ' + esc(now.toISOString().slice(0, 16).replace('T', ' ')) + '</title><style>' + css + '</style></head><body><main>';
+    html += '<h1>CloudChef Case Report</h1><div class="sub">Generated ' + esc(now.toLocaleString()) + '  |  Source: ' + esc(provider) + '  |  Risk score: ' + state.score + '/100 (' + state.level + ')</div>';
+    html += '<div class="stats"><div class="stat"><b>' + (m.total != null ? m.total : logs.length) + '</b><span>Events</span></div><div class="stat"><b>' + (m.actors != null ? m.actors : '-') + '</b><span>Actors</span></div><div class="stat"><b>' + (m.ips != null ? m.ips : '-') + '</b><span>Source IPs</span></div><div class="stat"><b>' + (m.risk != null ? m.risk : '-') + '</b><span>High-risk ops</span></div><div class="stat"><b>' + state.findings.length + '</b><span>Detections</span></div></div>';
+    html += '<h2>Findings (' + state.findings.length + ')</h2>' + fHtml;
+    html += '<h2>Top indicators</h2>' + top(m.topIps, 'Top source IPs') + top(m.topActors, 'Top actors') + top(m.topRisk, 'High-risk operations');
+    html += '<h2>Timeline (' + logs.length + ' events' + (logs.length > maxRows ? ', first ' + maxRows + ' shown' : '') + ')</h2><table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Source IP</th></tr>' + rows + '</table>';
+    html += '<div class="foot">Generated in the browser by CloudChef - all processing was local, no log data left this machine. Share this report carefully: it can contain sensitive identities, IP addresses and raw event details.</div></main></body></html>';
+    return html;
+  }
+  function downloadReport() {
+    if (!(window.allLogs || []).length) { alert('Load a log file first.'); return; }
+    var html = buildCaseReport();
+    var blob = new Blob([html], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'cloudchef-case-report-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function demoRecords() {
+    function aws(time, name, source, actor, type, ip, extra) {
+      var r = { eventVersion: '1.09', eventTime: time, eventSource: source, eventName: name, awsRegion: 'eu-west-1',
+        sourceIPAddress: ip, userAgent: 'AWS Internal',
+        userIdentity: { type: type, arn: 'arn:aws:iam::123456789012:' + (type === 'Root' ? 'root' : 'user/' + actor), userName: actor, accountId: '123456789012' } };
+      if (extra) for (var k in extra) r[k] = extra[k];
+      return r;
+    }
+    return [
+      aws('2026-12-14T02:14:03Z', 'ConsoleLogin', 'signin.amazonaws.com', 'Root', 'Root', '203.0.113.66', { responseElements: { ConsoleLogin: 'Success' }, additionalEventData: { MFAUsed: 'No' } }),
+      aws('2026-12-14T02:15:10Z', 'CreateAccessKey', 'iam.amazonaws.com', 'Root', 'Root', '203.0.113.66', { requestParameters: { userName: 'svc-backup' } }),
+      aws('2026-12-14T02:16:42Z', 'ListAttachedUserPolicies', 'iam.amazonaws.com', 'Root', 'Root', '203.0.113.66'),
+      aws('2026-12-14T02:17:20Z', 'AttachUserPolicy', 'iam.amazonaws.com', 'Root', 'Root', '203.0.113.66', { requestParameters: { userName: 'svc-backup', policyArn: 'arn:aws:iam::aws:policy/AdministratorAccess' } }),
+      aws('2026-12-14T02:19:05Z', 'PutBucketPolicy', 's3.amazonaws.com', 'Root', 'Root', '203.0.113.66', { requestParameters: { bucketName: 'acme-prod-logs' } }),
+      aws('2026-12-14T02:21:33Z', 'StopLogging', 'cloudtrail.amazonaws.com', 'Root', 'Root', '203.0.113.66', { requestParameters: { name: 'acme-org-trail' } }),
+      aws('2026-12-14T02:23:12Z', 'GetObject', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports', key: '2026-11/customers-01.csv' } }),
+      aws('2026-12-14T02:23:55Z', 'GetObject', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports', key: '2026-11/customers-02.csv' } }),
+      aws('2026-12-14T02:24:31Z', 'GetObject', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports', key: '2026-11/customers-03.csv' } }),
+      aws('2026-12-14T02:25:02Z', 'GetObject', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports', key: '2026-11/customers-04.csv' } }),
+      aws('2026-12-14T02:25:44Z', 'GetObject', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports', key: '2026-11/customers-05.csv' } }),
+      aws('2026-12-14T02:26:15Z', 'GetObject', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports', key: '2026-11/customers-06.csv' } }),
+      aws('2026-12-14T02:26:58Z', 'GetObject', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports', key: '2026-11/customers-07.csv' } }),
+      aws('2026-12-14T02:27:40Z', 'GetObject', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports', key: '2026-11/customers-08.csv' } }),
+      aws('2026-12-14T02:31:09Z', 'DeleteObjects', 's3.amazonaws.com', 'svc-backup', 'IAMUser', '203.0.113.66', { requestParameters: { bucketName: 'acme-customer-exports' } }),
+      aws('2026-12-14T09:02:11Z', 'ConsoleLogin', 'signin.amazonaws.com', 'jdoe', 'IAMUser', '198.51.100.23', { errorMessage: 'Failed authentication', responseElements: { ConsoleLogin: 'Failure' } }),
+      aws('2026-12-14T09:02:29Z', 'ConsoleLogin', 'signin.amazonaws.com', 'jdoe', 'IAMUser', '198.51.100.23', { errorMessage: 'Failed authentication', responseElements: { ConsoleLogin: 'Failure' } }),
+      aws('2026-12-14T09:02:48Z', 'ConsoleLogin', 'signin.amazonaws.com', 'jdoe', 'IAMUser', '198.51.100.23', { errorMessage: 'Failed authentication', responseElements: { ConsoleLogin: 'Failure' } }),
+      aws('2026-12-14T09:03:07Z', 'ConsoleLogin', 'signin.amazonaws.com', 'jdoe', 'IAMUser', '198.51.100.23', { errorMessage: 'Failed authentication', responseElements: { ConsoleLogin: 'Failure' } }),
+      aws('2026-12-14T09:03:25Z', 'ConsoleLogin', 'signin.amazonaws.com', 'jdoe', 'IAMUser', '198.51.100.23', { errorMessage: 'Failed authentication', responseElements: { ConsoleLogin: 'Failure' } }),
+      aws('2026-12-14T11:40:02Z', 'GetParameter', 'ssm.amazonaws.com', 'svc-report', 'IAMUser', '198.51.100.77', { errorCode: 'AccessDenied', errorMessage: 'User is not authorized to perform: ssm:GetParameter' }),
+      aws('2026-12-14T11:40:19Z', 'GetParameter', 'ssm.amazonaws.com', 'svc-report', 'IAMUser', '198.51.100.77', { errorCode: 'AccessDenied', errorMessage: 'User is not authorized to perform: ssm:GetParameter' }),
+      aws('2026-12-14T11:40:37Z', 'DescribeInstances', 'ec2.amazonaws.com', 'svc-report', 'IAMUser', '198.51.100.77', { errorCode: 'UnauthorizedOperation', errorMessage: 'You are not authorized to perform this operation' }),
+      aws('2026-12-14T11:40:55Z', 'ListSecrets', 'secretsmanager.amazonaws.com', 'svc-report', 'IAMUser', '198.51.100.77', { errorCode: 'AccessDenied', errorMessage: 'User is not authorized' }),
+      aws('2026-12-14T11:41:12Z', 'GetSecretValue', 'secretsmanager.amazonaws.com', 'svc-report', 'IAMUser', '198.51.100.77', { errorCode: 'AccessDenied', errorMessage: 'User is not authorized' })
+    ];
+  }
+
+  function init() {
+    var reportBtn = document.getElementById('export-report-btn');
+    if (reportBtn) reportBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var menu = document.getElementById('export-menu');
+      if (menu) menu.classList.add('hidden');
+      downloadReport();
+    });
+    var demoBtn = document.getElementById('demo-data-btn');
+    if (demoBtn) demoBtn.addEventListener('click', function () {
+      if (typeof window.cloudchefIngest === 'function') window.cloudchefIngest(demoRecords());
+    });
+  }
+
+  window.CloudChefFindings = { analyze: analyze, reset: reset };
+  init();
+})();

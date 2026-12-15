@@ -293,6 +293,7 @@
     renderSidebarMetrics(metrics);
     renderHistogram(logs);
     applyFilter(els.search.value || '');
+    if (window.CloudChefFindings) { try { window.CloudChefFindings.analyze(); } catch (e) { console.error(e); } }
     showLoading(false);
     // Belt-and-braces: ensure the histogram has a non-zero layout before its
     // final paint. The first paint inside renderHistogram is correct in the
@@ -835,6 +836,8 @@
         <div class="empty-title">No event selected</div>
         <div class="empty-sub">Click any timeline row to inspect the raw log record.</div>
       </div>`;
+
+    if (window.CloudChefFindings) window.CloudChefFindings.reset();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -863,6 +866,26 @@
       }
     });
   });
+
+  /* Programmatic ingestion used by the built-in demo scenario */
+  window.cloudchefIngest = function (rawData) {
+    try {
+      const logs = Array.isArray(rawData) ? rawData : [];
+      if (!logs.length) throw new Error('No records');
+      const provider = detectProviderInline(logs);
+      for (const r of logs) {
+        r.__time   = provider.time(r) || '';
+        r.__action = provider.action(r) || '—';
+        r.__actor  = provider.actor(r) || '—';
+        r.__ip     = provider.ip(r) || '—';
+        const ms = r.__time ? Date.parse(r.__time) : NaN;
+        r.__ts = isNaN(ms) ? 0 : ms;
+        r.__searchSpace = JSON.stringify(r).toLowerCase();
+      }
+      logs.sort((a, b) => a.__ts - b.__ts);
+      acceptParsedResult({ providerLabel: 'Demo scenario · AWS CloudTrail', logs, metrics: computeMetricsInline(logs) });
+    } catch (e) { alert('Demo failed: ' + e.message); }
+  };
 
   // Initial paint of empty histogram surface (so the layout is stable).
   paintHistogram();
