@@ -70,18 +70,25 @@ Because this layout utilizes standard frontend files, it features zero hosting o
 
 ### File Tree Structure
 
-```text
+\`\`\`text
 cloudchef/
-├── index.html        # Main interface shell layout, metrics nodes, and panels
-├── style.css         # Modern, high-visibility dark theme grid and status designs
-├── app.js            # Main thread canvas layout painters and filtering listeners
-└── parser.worker.js  # Background parsing thread handling resource sorting loops
-```
+├── index.html          # Main interface shell, panels and metrics
+├── style.css           # Dark theme layout and status styles
+├── app.js              # Timeline, filters, inspector and export logic
+├── parser.worker.js    # Background parser that normalises and indexes log records
+├── examples/           # Sample exports to try the console right away
+│   ├── aws-cloudtrail-sample.json
+│   ├── okta-system-log-sample.json
+│   └── azure-activity-sample.json
+└── LICENSE             # MIT
+\`\`\`
 
 ### Run Options
 
 1. **Local Mode:** Clone or download this repository folder to your machine. Double-click `index.html` to open it locally inside any modern secure web browser. It runs completely offline after initialization.
 2. **Static Web Server:** Upload the four folder files onto any file server layer, static corporate edge directory path, **GitHub Pages** distribution root path, Vercel, or Netlify workspace node.
+
+3. **Try the bundled samples:** open the page and drop any file from \`examples/\` onto it to see AWS CloudTrail, Okta System Log and Azure Activity data parsed instantly.
 
 ---
 
