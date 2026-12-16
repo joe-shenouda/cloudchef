@@ -1,5 +1,7 @@
 # ▣ CloudChef — Cloud Security Log Parser
 
+[![CI](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml) [![Live demo](https://img.shields.io/badge/Live%20demo-online-2ea44f?style=flat-square)](https://joe-shenouda.github.io/cloudchef/)
+
 > A zero-dependency, 100% client-side log analysis console built specifically for AWS CloudTrail, Okta System Logs, and Azure Activity exports. 
 
 [**Live Application Demo**](https://www.shenouda.nl/cloudchef/)
