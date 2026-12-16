@@ -250,6 +250,30 @@
           return r.identity;
         }, ip:(r)=>r.callerIpAddress||'—',
       },
+      gcp: {
+        label: 'GCP Audit Log',
+        detect: () => ('protoPayload' in sample) && (typeof sample.protoPayload === 'object'),
+        time:(r)=>r.timestamp||(r.protoPayload&&r.protoPayload.requestMetadata&&r.protoPayload.requestMetadata.recvTimestamp)||'',
+        action:(r)=>(r.protoPayload&&(r.protoPayload.methodName||r.protoPayload.serviceName))||'—',
+        actor:(r)=>{const p=r.protoPayload||{};return (p.authenticationInfo&&(p.authenticationInfo.principalEmail||p.authenticationInfo.principalSubject))||(p.requestMetadata&&p.requestMetadata.callerSuppliedUserAgent)||r.actor||'—';},
+        ip:(r)=>{const p=r.protoPayload||{};return (p.requestMetadata&&p.requestMetadata.callerIp)||r.ipAddress||'—';},
+      },
+      gd: {
+        label: 'AWS GuardDuty',
+        detect: () => sample['detail-type'] === 'GuardDuty Finding' || ('detail' in sample && typeof sample.detail === 'object' && sample.detail && typeof sample.detail.type === 'string' && 'accountId' in sample.detail),
+        time:(r)=>{const det=r.detail||{};if(typeof det.createdAt==='string')return det.createdAt;if(typeof det.createdAt==='number')return new Date(det.createdAt).toISOString();return r.time||det.updatedAt||'—';},
+        action:(r)=>(r.detail&&r.detail.type)||r['detail-type']||'GuardDuty Finding',
+        actor:(r)=>{const det=r.detail||{};return det.accountId||r.account||(det.resource&&det.resource.instanceDetails&&det.resource.instanceDetails.instanceId)||'—';},
+        ip:(r)=>{const det=r.detail||{};const svc=det.service||{};const act=svc.action||{};const net=act.networkConnectionAction||{};const api=act.awsApiCallAction||{};return (net.remoteIpDetails&&net.remoteIpDetails.ipAddressV4)||(api.remoteIpDetails&&api.remoteIpDetails.ipAddressV4)||(det.resource&&det.resource.instanceDetails&&det.resource.instanceDetails.networkInterfaces&&det.resource.instanceDetails.networkInterfaces[0]&&det.resource.instanceDetails.networkInterfaces[0].publicIp)||'—';},
+      },
+      vpc: {
+        label: 'AWS VPC Flow Logs',
+        detect: () => ('srcaddr' in sample) && ('dstaddr' in sample) && ('dstport' in sample),
+        time:(r)=>{const start=Number(r.start);return Number.isFinite(start)&&start>0?new Date(start*1000).toISOString():(r.timestamp||'—');},
+        action:(r)=>({reject:'REJECT',accept:'ACCEPT'}[String(r.action||'').toLowerCase()]||String(r.action||'FLOW'))+' '+(r.dstport||'?'),
+        actor:(r)=>r.interfaceId||r.interface_id||r.accountId||r.account_id||'—',
+        ip:(r)=>r.srcaddr||'—',
+      },
       gen: {
         label: 'Generic JSON', detect: () => true,
         time:(r)=>r.timestamp||r.time||r.date||r['@timestamp']||'',
@@ -261,6 +285,9 @@
     if (P.aws.detect()) return P.aws;
     if (P.okta.detect()) return P.okta;
     if (P.az.detect()) return P.az;
+    if (P.gcp.detect()) return P.gcp;
+    if (P.gd.detect()) return P.gd;
+    if (P.vpc.detect()) return P.vpc;
     return P.gen;
   }
   function computeMetricsInline(logs) {
@@ -868,7 +895,7 @@
   });
 
   /* Programmatic ingestion used by the built-in demo scenario */
-  window.cloudchefIngest = function (rawData) {
+  window.cloudchefIngest = function (rawData, explicitLabel) {
     try {
       const logs = Array.isArray(rawData) ? rawData : [];
       if (!logs.length) throw new Error('No records');
@@ -883,9 +910,93 @@
         r.__searchSpace = JSON.stringify(r).toLowerCase();
       }
       logs.sort((a, b) => a.__ts - b.__ts);
-      acceptParsedResult({ providerLabel: 'Demo scenario · AWS CloudTrail', logs, metrics: computeMetricsInline(logs) });
+      acceptParsedResult({ providerLabel: explicitLabel || ('Demo scenario · ' + provider.label), logs, metrics: computeMetricsInline(logs) });
     } catch (e) { alert('Demo failed: ' + e.message); }
   };
+
+
+  /* ============================================================
+     11.  SAVED CASES (localStorage)
+     ============================================================ */
+  const CASES_KEY = 'cloudchef-saved-cases-v1';
+  const MAX_CASES = 8;
+  function loadSavedCases() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CASES_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  }
+  function storeSavedCases(list) {
+    try { localStorage.setItem(CASES_KEY, JSON.stringify(list)); return true; }
+    catch { alert('Could not save the case: browser storage is full. Delete an old saved case and try again.'); return false; }
+  }
+  function renderSavedCases() {
+    const listEl = document.getElementById('saved-cases-list');
+    const countEl = document.getElementById('saved-cases-count');
+    const list = loadSavedCases();
+    if (countEl) countEl.textContent = String(list.length);
+    if (!listEl) return;
+    if (!list.length) {
+      listEl.innerHTML = '<li class="muted">No saved cases yet. Load or demo a log and click "Save case".</li>';
+      return;
+    }
+    listEl.innerHTML = list.map((c) => {
+      const score = c.metrics && c.metrics.total != null ? c.metrics.total + ' events' : '';
+      const when = new Date(c.savedAt).toLocaleString();
+      return '<li class="saved-case-item"><div class="saved-case-info"><span class="saved-case-label">' + escapeHtml(c.label) + '</span>' +
+        '<span class="saved-case-meta">' + escapeHtml(when) + (score ? ' · ' + escapeHtml(score) : '') + '</span></div>' +
+        '<button type="button" class="ghost-btn saved-case-load" data-case-id="' + escapeHtml(c.id) + '">Load</button>' +
+        '<button type="button" class="ghost-btn saved-case-delete" data-case-id="' + escapeHtml(c.id) + '">Delete</button></li>';
+    }).join('');
+    listEl.querySelectorAll('.saved-case-load').forEach((btn) => {
+      btn.addEventListener('click', () => loadSavedCase(btn.getAttribute('data-case-id')));
+    });
+    listEl.querySelectorAll('.saved-case-delete').forEach((btn) => {
+      btn.addEventListener('click', () => deleteSavedCase(btn.getAttribute('data-case-id')));
+    });
+  }
+  function saveCurrentCase() {
+    if (!window.allLogs.length) { alert('Load a log or run a demo scenario first.'); return; }
+    const logs = window.allLogs.map((r) => { const copy = Object.assign({}, r); delete copy.__searchSpace; return copy; });
+    const snapshot = {
+      id: String(Date.now()) + '-' + Math.floor(Math.random() * 1000),
+      savedAt: new Date().toISOString(),
+      label: (window.currentProvider && window.currentProvider.label ? window.currentProvider.label : 'Log') + ' · ' + new Date().toLocaleString(),
+      providerLabel: (window.currentProvider && window.currentProvider.label) || 'Generic JSON',
+      metrics: window.metrics,
+      logs
+    };
+    const next = [snapshot].concat(loadSavedCases()).slice(0, MAX_CASES);
+    if (storeSavedCases(next)) { renderSavedCases(); const panel = document.getElementById('saved-cases-panel'); if (panel) panel.classList.remove('hidden'); }
+  }
+  function loadSavedCase(id) {
+    const snap = loadSavedCases().find((c) => c.id === id);
+    if (!snap) return;
+    const logs = (snap.logs || []).map((r) => { const copy = Object.assign({}, r); copy.__searchSpace = JSON.stringify(r).toLowerCase(); return copy; });
+    if (!logs.length) { alert('That saved case is empty.'); return; }
+    acceptParsedResult({ providerLabel: snap.providerLabel, logs, metrics: snap.metrics || computeMetricsInline(logs) });
+  }
+  function deleteSavedCase(id) {
+    if (!confirm('Delete this saved case from this browser?')) return;
+    const next = loadSavedCases().filter((c) => c.id !== id);
+    storeSavedCases(next);
+    renderSavedCases();
+  }
+  const saveCaseBtn = document.getElementById('save-case-btn');
+  if (saveCaseBtn) saveCaseBtn.addEventListener('click', saveCurrentCase);
+  const savedCasesBtn = document.getElementById('saved-cases-btn');
+  if (savedCasesBtn) savedCasesBtn.addEventListener('click', () => {
+    const panel = document.getElementById('saved-cases-panel');
+    if (!panel) return;
+    panel.classList.toggle('hidden');
+    renderSavedCases();
+  });
+  const savedCasesClose = document.getElementById('saved-cases-close');
+  if (savedCasesClose) savedCasesClose.addEventListener('click', () => {
+    const panel = document.getElementById('saved-cases-panel');
+    if (panel) panel.classList.add('hidden');
+  });
+  renderSavedCases();
 
   // Initial paint of empty histogram surface (so the layout is stable).
   paintHistogram();

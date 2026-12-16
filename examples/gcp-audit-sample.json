@@ -1,0 +1,308 @@
+[
+ {
+  "insertId": "gcp-get-0",
+  "timestamp": "2026-12-15T01:10:00Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-00.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-1",
+  "timestamp": "2026-12-15T01:11:04Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-01.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-2",
+  "timestamp": "2026-12-15T01:12:08Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-02.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-3",
+  "timestamp": "2026-12-15T01:13:12Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-03.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-4",
+  "timestamp": "2026-12-15T01:14:16Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-04.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-5",
+  "timestamp": "2026-12-15T01:15:20Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-05.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-6",
+  "timestamp": "2026-12-15T01:16:24Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-06.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-7",
+  "timestamp": "2026-12-15T01:17:28Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-07.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-8",
+  "timestamp": "2026-12-15T01:18:32Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-08.csv"
+  }
+ },
+ {
+  "insertId": "gcp-get-9",
+  "timestamp": "2026-12-15T01:19:36Z",
+  "resource": {
+   "type": "gcs_bucket",
+   "labels": {
+    "bucket_name": "acme-customer-exports"
+   }
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.get",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44",
+    "callerSuppliedUserAgent": "gcloud/512.0"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-09.csv"
+  }
+ },
+ {
+  "insertId": "gcp-iam-1",
+  "timestamp": "2026-12-15T01:28:11Z",
+  "resource": {
+   "type": "project"
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "iam.googleapis.com",
+   "methodName": "google.iam.admin.v1.SetIamPolicy",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44"
+   },
+   "resourceName": "projects/acme-prod"
+  }
+ },
+ {
+  "insertId": "gcp-log-1",
+  "timestamp": "2026-12-15T01:30:05Z",
+  "resource": {
+   "type": "project"
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "logging.googleapis.com",
+   "methodName": "google.logging.v2.ConfigServiceV2.DeleteSink",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44"
+   },
+   "resourceName": "projects/acme-prod/sinks/audit-export"
+  }
+ },
+ {
+  "insertId": "gcp-del-1",
+  "timestamp": "2026-12-15T01:32:40Z",
+  "resource": {
+   "type": "gcs_bucket"
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.delete",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-00.csv"
+  }
+ },
+ {
+  "insertId": "gcp-del-2",
+  "timestamp": "2026-12-15T01:32:52Z",
+  "resource": {
+   "type": "gcs_bucket"
+  },
+  "protoPayload": {
+   "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+   "serviceName": "storage.googleapis.com",
+   "methodName": "google.storage.objects.delete",
+   "authenticationInfo": {
+    "principalEmail": "analyst@acme.io"
+   },
+   "requestMetadata": {
+    "callerIp": "198.51.100.44"
+   },
+   "resourceName": "projects/_/buckets/acme-customer-exports/objects/export-01.csv"
+  }
+ }
+]

@@ -45,12 +45,36 @@
     loginLike: /consolelogin|signin|login|authenticate|session.*start|user\.session\.start/i,
     mfa: /deactivate.?mfa|delete.?virtual.?mfa|delete.?mfa|disable.?mfa|mfa.*(reset|deactivat|disabl|bypass)|user\.mfa\.factor\.(deactivate|reset|suspend)|factor.*(reset|deactivat)/i,
     creds: /createaccesskey|createloginprofile|createservicespecificcredential|user\.api_token\.create|addserviceprincipalcredentials|createapppassword|create.*(api.?key|secret.?key|client.?secret)/i,
-    priv: /attach(user|role|group|policy)policy|put(user|role|group)policy|createpolicyversion|addusertogroup|add member to role|roleassignments\/write|set-azroleassignment|create.*roleassignment/i,
-    tamper: /stoplogging|deletetrail|updatetrail|deletedetector|updatedetector|diagnosticsettings\/delete|delete.*activitylogalert|delete.*flowlog|stop.*logging/i,
+    priv: /attach(user|role|group|policy)policy|put(user|role|group)policy|createpolicyversion|addusertogroup|add member to role|roleassignments\/write|set-azroleassignment|create.*roleassignment|setiampolicy/i,
+    tamper: /stoplogging|deletetrail|updatetrail|deletedetector|updatedetector|diagnosticsettings\/delete|delete.*activitylogalert|delete.*flowlog|stop.*logging|deletesink|delete.*sink/i,
     public: /putbucketpolicy|putbucketacl|putobjectacl|putaccountpublicaccessblock|deletepublicaccessblock|set-azstoragecontaineracl|allowblobpublicaccess/i,
-    destructive: /delete(bucket|objects?|user|role|policy|trail|dbinstance|dbcluster|cluster|snapshot|table|cachecluster|vault|key|secret|group|queue|topic|function|stack)|terminateinstances|drop\s+table|purge/i,
-    readLike: /getobject|listobjects|download|export|getsecretvalue|downloadcredentials|read|select.*from|listbuckets/i
+    destructive: /delete(bucket|objects?|user|role|policy|trail|dbinstance|dbcluster|cluster|snapshot|table|cachecluster|vault|key|secret|group|queue|topic|function|stack)|terminateinstances|drop\s+table|purge|google\.storage\.objects\.delete|google\.storage\.buckets\.delete|storage\.objects\.delete/i,
+    readLike: /getobject|listobjects|download|export|getsecretvalue|downloadcredentials|read|select.*from|listbuckets|google\.storage\.objects\.(get|list)/i
   };
+
+
+  function mitreFor(title) {
+    var map = [
+      [/^Root console login/, 'T1078.004', 'Valid Accounts: Cloud Accounts'],
+      [/^MFA disabled or reset/, 'T1556.006', 'Modify Authentication Process: Multi-Factor Authentication'],
+      [/^New credentials created/, 'T1098.001', 'Account Manipulation: Additional Cloud Credentials'],
+      [/^Privilege or policy change/, 'T1098.003', 'Account Manipulation: Additional Cloud Roles'],
+      [/^Audit trail tampered/, 'T1562.008', 'Impair Defenses: Disable Cloud Logs'],
+      [/^Public exposure change/, 'T1530', 'Data from Cloud Storage'],
+      [/^Destructive operations/, 'T1485', 'Data Destruction'],
+      [/^Brute force/, 'T1110.001', 'Brute Force: Password Guessing'],
+      [/^Access denied burst/, 'T1087', 'Account Discovery'],
+      [/^Bulk data access/, 'T1530', 'Data from Cloud Storage'],
+      [/^Sensitive changes during off-hours/, 'T1078', 'Valid Accounts'],
+      [/^GuardDuty:.*CryptoMining/i, 'T1496', 'Resource Hijacking'],
+      [/^GuardDuty:.*Exfiltration/i, 'T1530', 'Data from Cloud Storage'],
+      [/^GuardDuty:.*BruteForce/i, 'T1110', 'Brute Force'],
+      [/^GuardDuty:/, 'T1078', 'Valid Accounts'],
+      [/^Rejected network traffic/, 'T1046', 'Network Service Discovery']
+    ];
+    for (var i = 0; i < map.length; i++) if (map[i][0].test(title)) return [{ id: map[i][1], name: map[i][2] }];
+    return [];
+  }
 
   function analyze() {
     var logs = window.allLogs || [];
@@ -142,6 +166,32 @@
       detail: 'Privileged or destructive changes at unusual hours can indicate an attacker operating from another time zone.',
       evidence: evOf(off[0]), query: actorQuery(off[0].__actor) });
 
+    var gdHits = logs.filter(function (r) {
+      var a = act(r);
+      return /^(Recon|UnauthorizedAccess|CryptoMining|Trojan|Backdoor|Exfiltration|Impact|Persistence|PrivilegeEscalation|Discovery|InitialAccess|Execution|DefenseEvasion|CredentialAccess|LateralMovement|Collection|CommandAndControl)[^:]*:/.test(a) || /GuardDuty/i.test(a);
+    });
+    var gdTypes = groupBy(gdHits, act);
+    var gdDone = 0;
+    gdTypes.forEach(function (arr, type) {
+      if (gdDone >= 4) return;
+      gdDone += 1;
+      var low = String(type).toLowerCase();
+      var sev = /cryptomining|backdoor|trojan|exfiltration|impact/.test(low) ? 'critical' : 'high';
+      findings.push({ severity: sev, title: 'GuardDuty: ' + type, count: arr.length,
+        detail: 'AWS GuardDuty reported ' + arr.length + ' finding(s) of type ' + type + '. Triage the affected resource and the remote IP.',
+        evidence: evOf(arr[0]), query: ipQuery(arr[0].__ip) || actorQuery(arr[0].__actor) });
+    });
+
+    var rejects = logs.filter(function (r) { return /^REJECT\b/.test(act(r)); });
+    var rejByIp = groupBy(rejects, function (r) { return (r.__ip && r.__ip !== '\u2014') ? r.__ip : 'unknown'; });
+    rejByIp.forEach(function (arr, key) {
+      if (arr.length >= 10) findings.push({ severity: 'medium', title: 'Rejected network traffic: ' + arr.length + ' rejects from ' + key, count: arr.length,
+        detail: 'VPC Flow Logs show repeated rejected connections from one source - likely port scanning or a misconfigured client.',
+        evidence: evOf(arr[0]), query: 'ip:' + key });
+    });
+
+    findings.forEach(function (f) { f.mitre = mitreFor(f.title); });
+
     findings.sort(function (a, b) { return SEV[b.severity].weight - SEV[a.severity].weight || b.count - a.count; });
     var pts = 0;
     findings.forEach(function (f) { pts += SEV[f.severity].weight * (1 + Math.log2(Math.max(1, f.count))); });
@@ -167,7 +217,8 @@
         '<div class="fi-head"><span class="sev-chip sev-' + f.severity + '">' + SEV[f.severity].label + '</span>' +
         '<span class="fi-title">' + esc(f.title) + '</span></div>' +
         '<div class="fi-desc">' + esc(f.detail) + '</div>' +
-        '<div class="fi-meta">' + f.count + ' event' + (f.count === 1 ? '' : 's') + ' - e.g. ' + esc(f.evidence) + '</div></li>';
+        '<div class="fi-meta">' + f.count + ' event' + (f.count === 1 ? '' : 's') + ' - e.g. ' + esc(f.evidence) + '</div>' +
+        (f.mitre && f.mitre.length ? '<div class="fi-mitre">MITRE ATT&CK: ' + f.mitre.map(function (m) { return '<a href="https://attack.mitre.org/techniques/' + m.id.split('.')[0] + '/" target="_blank" rel="noopener noreferrer">' + esc(m.id) + '</a> ' + esc(m.name); }).join(', ') + '</div>' : '') + '</li>';
     }).join('');
     Array.prototype.forEach.call(list.querySelectorAll('.finding-item'), function (li) {
       li.addEventListener('click', function () {
@@ -192,14 +243,15 @@
       return '<tr><td>' + esc(r.__time) + '</td><td>' + esc(r.__actor) + '</td><td>' + esc(r.__action) + '</td><td>' + esc(r.__ip) + '</td></tr>';
     }).join('');
     var fHtml = state.findings.length ? state.findings.map(function (f) {
-      return '<div class="f sev-' + f.severity + '"><div class="fh"><span class="chip sev-' + f.severity + '">' + SEV[f.severity].label + '</span> <b>' + esc(f.title) + '</b> <span class="cnt">' + f.count + ' event' + (f.count === 1 ? '' : 's') + '</span></div><p>' + esc(f.detail) + '</p><div class="ev">Evidence: ' + esc(f.evidence) + '</div></div>';
+      return '<div class="f sev-' + f.severity + '"><div class="fh"><span class="chip sev-' + f.severity + '">' + SEV[f.severity].label + '</span> <b>' + esc(f.title) + '</b> <span class="cnt">' + f.count + ' event' + (f.count === 1 ? '' : 's') + '</span></div><p>' + esc(f.detail) + '</p><div class="ev">Evidence: ' + esc(f.evidence) + '</div>' + (f.mitre && f.mitre.length ? '<div class="ev">MITRE ATT&CK: ' + esc(f.mitre.map(function (m) { return m.id + ' ' + m.name; }).join(', ')) + '</div>' : '') + '</div>';
     }).join('') : '<p class="muted">No suspicious patterns were detected.</p>';
     var top = function (arr, title) {
       if (!arr || !arr.length) return '';
       return '<h3>' + title + '</h3><table><tr><th>Value</th><th>Events</th></tr>' + arr.map(function (p) { return '<tr><td>' + esc(p[0]) + '</td><td>' + p[1] + '</td></tr>'; }).join('') + '</table>';
     };
-    var css = 'body{font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;margin:0;background:#f8fafc}main{max-width:980px;margin:0 auto;padding:34px 26px 60px}h1{margin:0 0 4px;font-size:26px}h2{font-size:17px;margin:28px 0 10px;border-bottom:2px solid #e2e8f0;padding-bottom:5px}h3{font-size:14px;margin:18px 0 6px;color:#334155}.sub{color:#64748b;font-size:13px}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.stat{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:9px 14px;min-width:110px}.stat b{display:block;font-size:19px}.stat span{font-size:12px;color:#64748b}.f{background:#fff;border:1px solid #e2e8f0;border-left:4px solid #eab308;border-radius:8px;padding:10px 14px;margin:8px 0;break-inside:avoid}.f.sev-critical{border-left-color:#dc2626}.f.sev-high{border-left-color:#ea580c}.f.sev-medium{border-left-color:#ca8a04}.f.sev-low{border-left-color:#0284c7}.f p{margin:6px 0}.fh{font-size:14px}.cnt{color:#64748b;font-size:12px}.ev{color:#64748b;font-size:12px}.chip{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.4px;border-radius:5px;padding:2px 7px;color:#fff;background:#64748b}.chip.sev-critical{background:#dc2626}.chip.sev-high{background:#ea580c}.chip.sev-medium{background:#ca8a04}.chip.sev-low{background:#0284c7}table{border-collapse:collapse;width:100%;font-size:12.5px;background:#fff}th,td{border:1px solid #e2e8f0;padding:5px 8px;text-align:left;vertical-align:top}th{background:#f1f5f9}tbody tr:nth-child(even){background:#f8fafc}.muted{color:#64748b}.foot{margin-top:28px;color:#94a3b8;font-size:12px;border-top:1px solid #e2e8f0;padding-top:10px}@media print{body{background:#fff}.stat,.f,table{break-inside:avoid}}';
+    var css = 'body{font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;margin:0;background:#f8fafc}main{max-width:980px;margin:0 auto;padding:34px 26px 60px}h1{margin:0 0 4px;font-size:26px}h2{font-size:17px;margin:28px 0 10px;border-bottom:2px solid #e2e8f0;padding-bottom:5px}h3{font-size:14px;margin:18px 0 6px;color:#334155}.sub{color:#64748b;font-size:13px}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.stat{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:9px 14px;min-width:110px}.stat b{display:block;font-size:19px}.stat span{font-size:12px;color:#64748b}.f{background:#fff;border:1px solid #e2e8f0;border-left:4px solid #eab308;border-radius:8px;padding:10px 14px;margin:8px 0;break-inside:avoid}.f.sev-critical{border-left-color:#dc2626}.f.sev-high{border-left-color:#ea580c}.f.sev-medium{border-left-color:#ca8a04}.f.sev-low{border-left-color:#0284c7}.f p{margin:6px 0}.fh{font-size:14px}.cnt{color:#64748b;font-size:12px}.ev{color:#64748b;font-size:12px}.chip{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.4px;border-radius:5px;padding:2px 7px;color:#fff;background:#64748b}.chip.sev-critical{background:#dc2626}.chip.sev-high{background:#ea580c}.chip.sev-medium{background:#ca8a04}.chip.sev-low{background:#0284c7}table{border-collapse:collapse;width:100%;font-size:12.5px;background:#fff}th,td{border:1px solid #e2e8f0;padding:5px 8px;text-align:left;vertical-align:top}th{background:#f1f5f9}tbody tr:nth-child(even){background:#f8fafc}.muted{color:#64748b}.foot{margin-top:28px;color:#94a3b8;font-size:12px;border-top:1px solid #e2e8f0;padding-top:10px}.print-btn{position:fixed;top:14px;right:16px;background:#0f172a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:600 13px system-ui,sans-serif;cursor:pointer}@media print{.print-btn{display:none}body{background:#fff}.stat,.f,table{break-inside:avoid}}';
     var html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CloudChef Case Report - ' + esc(now.toISOString().slice(0, 16).replace('T', ' ')) + '</title><style>' + css + '</style></head><body><main>';
+    html += '<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>';
     html += '<h1>CloudChef Case Report</h1><div class="sub">Generated ' + esc(now.toLocaleString()) + '  |  Source: ' + esc(provider) + '  |  Risk score: ' + state.score + '/100 (' + state.level + ')</div>';
     html += '<div class="stats"><div class="stat"><b>' + (m.total != null ? m.total : logs.length) + '</b><span>Events</span></div><div class="stat"><b>' + (m.actors != null ? m.actors : '-') + '</b><span>Actors</span></div><div class="stat"><b>' + (m.ips != null ? m.ips : '-') + '</b><span>Source IPs</span></div><div class="stat"><b>' + (m.risk != null ? m.risk : '-') + '</b><span>High-risk ops</span></div><div class="stat"><b>' + state.findings.length + '</b><span>Detections</span></div></div>';
     html += '<h2>Findings (' + state.findings.length + ')</h2>' + fHtml;
@@ -256,6 +308,38 @@
     ];
   }
 
+
+  function openReportPrint() {
+    if (!(window.allLogs || []).length) { alert('Load a log file first.'); return; }
+    var w = window.open('', '_blank');
+    if (!w) { alert('Pop-up blocked. Export the HTML case report and use its Print / Save as PDF button instead.'); return; }
+    w.document.write(buildCaseReport());
+    w.document.close();
+    setTimeout(function () { try { w.focus(); w.print(); } catch (e) { /* ignore */ } }, 500);
+  }
+
+  function demoRecordsInsider() {
+    function gcp(time, service, method, resourceName) {
+      return { insertId: 'demo-gcp-' + time, timestamp: time, resource: { type: 'project' },
+        protoPayload: { '@type': 'type.googleapis.com/google.cloud.audit.AuditLog', serviceName: service, methodName: method,
+          authenticationInfo: { principalEmail: 'analyst@acme.io' }, requestMetadata: { callerIp: '198.51.100.44' }, resourceName: resourceName } };
+    }
+    var logs = [];
+    for (var i = 0; i < 10; i++) {
+      var mm = String(10 + i).padStart(2, '0');
+      logs.push(gcp('2026-12-15T01:' + mm + ':00Z', 'storage.googleapis.com', 'google.storage.objects.get',
+        'projects/_/buckets/acme-customer-exports/objects/export-' + String(i + 1).padStart(3, '0') + '.csv'));
+    }
+    logs.push(gcp('2026-12-15T01:29:00Z', 'iam.googleapis.com', 'google.iam.admin.v1.SetIamPolicy', 'projects/acme-prod'));
+    logs.push(gcp('2026-12-15T01:30:05Z', 'logging.googleapis.com', 'google.logging.v2.ConfigServiceV2.DeleteSink', 'projects/acme-prod/sinks/audit-export'));
+    for (var j = 0; j < 3; j++) logs.push(gcp('2026-12-15T01:32:' + (40 + j * 5) + 'Z', 'storage.googleapis.com', 'google.storage.objects.delete',
+      'projects/_/buckets/acme-customer-exports/objects/export-' + String(j + 1).padStart(3, '0') + '.csv'));
+    logs.push(gcp('2026-12-15T02:02:00Z', 'storage.googleapis.com', 'google.storage.objects.get', 'projects/_/buckets/acme-customer-exports/objects/export-014.csv'));
+    logs.push(gcp('2026-12-15T02:05:00Z', 'storage.googleapis.com', 'google.storage.objects.get', 'projects/_/buckets/acme-customer-exports/objects/export-015.csv'));
+    logs.push(gcp('2026-12-15T02:08:00Z', 'storage.googleapis.com', 'google.storage.objects.list', 'projects/_/buckets/acme-customer-exports/objects'));
+    return logs;
+  }
+
   function init() {
     var reportBtn = document.getElementById('export-report-btn');
     if (reportBtn) reportBtn.addEventListener('click', function (e) {
@@ -264,12 +348,23 @@
       if (menu) menu.classList.add('hidden');
       downloadReport();
     });
+    var pdfBtn = document.getElementById('export-report-pdf-btn');
+    if (pdfBtn) pdfBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var menu = document.getElementById('export-menu');
+      if (menu) menu.classList.add('hidden');
+      openReportPrint();
+    });
     var demoBtn = document.getElementById('demo-data-btn');
     if (demoBtn) demoBtn.addEventListener('click', function () {
-      if (typeof window.cloudchefIngest === 'function') window.cloudchefIngest(demoRecords());
+      if (typeof window.cloudchefIngest === 'function') window.cloudchefIngest(demoRecords(), 'Demo scenario · AWS CloudTrail');
+    });
+    var insiderBtn = document.getElementById('demo-insider-btn');
+    if (insiderBtn) insiderBtn.addEventListener('click', function () {
+      if (typeof window.cloudchefIngest === 'function') window.cloudchefIngest(demoRecordsInsider(), 'Demo scenario · GCP Audit');
     });
   }
 
-  window.CloudChefFindings = { analyze: analyze, reset: reset, demoRecords: demoRecords, buildCaseReport: buildCaseReport };
+  window.CloudChefFindings = { analyze: analyze, reset: reset, demoRecords: demoRecords, demoRecordsInsider: demoRecordsInsider, buildCaseReport: buildCaseReport, openReportPrint: openReportPrint };
   init();
 })();

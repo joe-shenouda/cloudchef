@@ -1,0 +1,98 @@
+[
+ {
+  "detail-type": "GuardDuty Finding",
+  "time": "2026-12-15T02:01:00Z",
+  "detail": {
+   "accountId": "123456789012",
+   "type": "UnauthorizedAccess:EC2/SSHBruteForce",
+   "severity": 8,
+   "createdAt": "2026-12-15T02:01:00Z",
+   "service": {
+    "action": {
+     "networkConnectionAction": {
+      "remoteIpDetails": {
+       "ipAddressV4": "203.0.113.99"
+      }
+     }
+    }
+   },
+   "resource": {
+    "instanceDetails": {
+     "instanceId": "i-0abc123"
+    }
+   }
+  }
+ },
+ {
+  "detail-type": "GuardDuty Finding",
+  "time": "2026-12-15T02:04:00Z",
+  "detail": {
+   "accountId": "123456789012",
+   "type": "UnauthorizedAccess:EC2/SSHBruteForce",
+   "severity": 8,
+   "createdAt": "2026-12-15T02:04:00Z",
+   "service": {
+    "action": {
+     "networkConnectionAction": {
+      "remoteIpDetails": {
+       "ipAddressV4": "203.0.113.99"
+      }
+     }
+    }
+   },
+   "resource": {
+    "instanceDetails": {
+     "instanceId": "i-0abc123"
+    }
+   }
+  }
+ },
+ {
+  "detail-type": "GuardDuty Finding",
+  "time": "2026-12-15T02:09:00Z",
+  "detail": {
+   "accountId": "123456789012",
+   "type": "CryptoMining:EC2/UnusualNetworkThroughputOutbound",
+   "severity": 8,
+   "createdAt": "2026-12-15T02:09:00Z",
+   "service": {
+    "action": {
+     "networkConnectionAction": {
+      "remoteIpDetails": {
+       "ipAddressV4": "198.51.100.44"
+      }
+     }
+    }
+   },
+   "resource": {
+    "instanceDetails": {
+     "instanceId": "i-0abc123"
+    }
+   }
+  }
+ },
+ {
+  "detail-type": "GuardDuty Finding",
+  "time": "2026-12-15T02:14:00Z",
+  "detail": {
+   "accountId": "123456789012",
+   "type": "Exfiltration:S3/ObjectRead.Unusual",
+   "severity": 7,
+   "createdAt": "2026-12-15T02:14:00Z",
+   "service": {
+    "action": {
+     "awsApiCallAction": {
+      "remoteIpDetails": {
+       "ipAddressV4": "198.51.100.44"
+      }
+     }
+    }
+   },
+   "resource": {
+    "instanceDetails": {
+     "instanceId": "i-0abc123"
+    }
+   }
+  }
+ }
+]

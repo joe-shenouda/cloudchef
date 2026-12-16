@@ -1,5 +1,7 @@
 # ▣ CloudChef — Cloud Security Log Parser
 
+**v4 additions:** AWS GuardDuty, AWS VPC Flow Logs and GCP Audit Log providers (with sample files), MITRE ATT&CK technique mapping per finding, saved cases stored locally in the browser (load/delete), case report PDF export via print, and a second built-in demo scenario (GCP insider data exfiltration).
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [![CI](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml) [![Live demo](https://img.shields.io/badge/Live%20demo-online-2ea44f?style=flat-square)](https://joe-shenouda.github.io/cloudchef/)

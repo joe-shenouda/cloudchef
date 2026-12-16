@@ -48,6 +48,59 @@ const PROVIDERS = {
     },
     ip:     (r) => r.callerIpAddress || '—',
   },
+  gcp_audit: {
+    label: 'GCP Audit Log',
+    detect: (r) => ('protoPayload' in r) && (typeof r.protoPayload === 'object'),
+    time:   (r) => r.timestamp || (r.protoPayload && r.protoPayload.requestMetadata && r.protoPayload.requestMetadata.recvTimestamp),
+    action: (r) => (r.protoPayload && (r.protoPayload.methodName || r.protoPayload.serviceName)) || '—',
+    actor:  (r) => {
+      const p = r.protoPayload || {};
+      return (p.authenticationInfo && (p.authenticationInfo.principalEmail || p.authenticationInfo.principalSubject))
+        || (p.requestMetadata && p.requestMetadata.callerSuppliedUserAgent) || r.actor || '—';
+    },
+    ip:     (r) => {
+      const p = r.protoPayload || {};
+      return (p.requestMetadata && p.requestMetadata.callerIp) || r.ipAddress || '—';
+    },
+  },
+  aws_guardduty: {
+    label: 'AWS GuardDuty',
+    detect: (r) => r['detail-type'] === 'GuardDuty Finding'
+      || ('detail' in r && typeof r.detail === 'object' && r.detail && typeof r.detail.type === 'string' && 'accountId' in r.detail),
+    time:   (r) => {
+      const det = r.detail || {};
+      if (typeof det.createdAt === 'string') return det.createdAt;
+      if (typeof det.createdAt === 'number') return new Date(det.createdAt).toISOString();
+      return r.time || det.updatedAt || '—';
+    },
+    action: (r) => (r.detail && r.detail.type) || r['detail-type'] || 'GuardDuty Finding',
+    actor:  (r) => {
+      const det = r.detail || {};
+      return det.accountId || r.account || (det.resource && det.resource.instanceDetails && det.resource.instanceDetails.instanceId) || '—';
+    },
+    ip:     (r) => {
+      const det = r.detail || {};
+      const svc = det.service || {};
+      const action = svc.action || {};
+      const net = action.networkConnectionAction || {};
+      const api = action.awsApiCallAction || {};
+      return net.remoteIpDetails && net.remoteIpDetails.ipAddressV4
+        || api.remoteIpDetails && api.remoteIpDetails.ipAddressV4
+        || (det.resource && det.resource.instanceDetails && det.resource.instanceDetails.networkInterfaces && det.resource.instanceDetails.networkInterfaces[0] && det.resource.instanceDetails.networkInterfaces[0].publicIp)
+        || '—';
+    },
+  },
+  aws_vpc_flow: {
+    label: 'AWS VPC Flow Logs',
+    detect: (r) => ('srcaddr' in r) && ('dstaddr' in r) && ('dstport' in r),
+    time:   (r) => {
+      const start = Number(r.start);
+      return Number.isFinite(start) && start > 0 ? new Date(start * 1000).toISOString() : (r.timestamp || '—');
+    },
+    action: (r) => ({ reject: 'REJECT', accept: 'ACCEPT' }[String(r.action || '').toLowerCase()] || String(r.action || 'FLOW')) + ' ' + (r.dstport || '?'),
+    actor:  (r) => r.interfaceId || r.interface_id || r.accountId || r.account_id || '—',
+    ip:     (r) => r.srcaddr || '—',
+  },
   generic: {
     label: 'Generic JSON',
     detect: () => true,
@@ -71,7 +124,7 @@ function isHighRisk(a) {
 
 function detectProvider(records) {
   const sample = records[0] || {};
-  for (const key of ['aws_cloudtrail','okta','azure_activity']) {
+  for (const key of ['aws_cloudtrail','okta','azure_activity','gcp_audit','aws_guardduty','aws_vpc_flow']) {
     if (PROVIDERS[key].detect(sample)) return { key, profile: PROVIDERS[key] };
   }
   return { key: 'generic', profile: PROVIDERS.generic };

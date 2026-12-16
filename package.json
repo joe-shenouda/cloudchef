@@ -1,6 +1,6 @@
 {
   "name": "cloudchef",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "private": true,
   "description": "Zero-dependency, client-side cloud log analysis console for AWS CloudTrail, Okta and Azure Activity exports.",
   "scripts": {
