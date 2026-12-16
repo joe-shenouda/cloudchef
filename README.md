@@ -4,6 +4,8 @@
 
 [**Live Application Demo**](https://www.shenouda.nl/cloudchef/)
 
+![CloudChef dashboard with the built-in attack scenario loaded](screenshot.png)
+
 ---
 
 ## 🚨 The Problem
@@ -134,3 +136,20 @@ cloudchef/
 
 * Created and engineered with passion by **[Joe Shenouda](https://www.shenouda.nl)**.
 * Distributed openly under the **MIT License**. Free to run, adapt, fork, copy, and scale across active security teams, blue team squads, and digital forensics response units globally.
+
+## Tests and CI
+
+```bash
+npm run lint   # node --check on app.js, findings.js and parser.worker.js
+npm test       # node --test tests/*.test.mjs
+```
+
+The suite (`tests/cloudchef.test.mjs`, Node's built-in test runner, no dependencies) loads the real `findings.js` and `parser.worker.js` into a Node VM with a tiny DOM stub and checks:
+
+- the Demo button normalises its 25 synthetic events through the worker and renders the findings (Root console login, risk score);
+- benign records produce no findings, and `reset()` clears them;
+- `buildCaseReport()` returns a self-contained HTML report with findings, provider and timeline rows;
+- the parser worker detects and normalises the AWS CloudTrail, Okta System Log and Azure Activity sample files in `examples/`, unwraps `Records`/`records` envelopes and NDJSON lines, and reports an error for invalid input.
+
+`.github/workflows/ci.yml` runs `npm run lint` and `npm test` on Node 24 for every push and pull request.
+

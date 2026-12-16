@@ -270,6 +270,6 @@
     });
   }
 
-  window.CloudChefFindings = { analyze: analyze, reset: reset };
+  window.CloudChefFindings = { analyze: analyze, reset: reset, demoRecords: demoRecords, buildCaseReport: buildCaseReport };
   init();
 })();
