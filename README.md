@@ -8,6 +8,8 @@
 
 ![CloudChef dashboard with the built-in attack scenario loaded](screenshot.png)
 
+![CloudChef demo: run the built-in attack scenario and explore the findings dashboard](demo.gif)
+
 ---
 
 ## 🚨 The Problem
