@@ -13,7 +13,7 @@
   --border-soft: #21262d;
   --text:        #c9d1d9;
   --text-dim:    #8b949e;
-  --text-muted:  #6e7681;
+  --text-muted:  #a9b6cf;
   --accent:      #58a6ff;
   --accent-soft: #1f6feb33;
   --success:     #2ea44f;
@@ -70,7 +70,7 @@ ul     { list-style: none; }
 .brand-tag {
   font-size: 10px;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: #a9b6cf;
   letter-spacing: 1.5px;
   padding: 2px 6px;
   border: 1px solid var(--border);
@@ -222,7 +222,7 @@ ul     { list-style: none; }
 }
 .drop-sub {
   font-size: 11px;
-  color: var(--text-muted);
+  color: #a9b6cf;
 }
 
 .widget {
@@ -551,7 +551,7 @@ ul     { list-style: none; }
   font-weight: 600;
 }
 .ex-meta {
-  color: var(--text-muted);
+  color: #a9b6cf;
   font-size: 10px;
   margin-top: 2px;
   font-family: var(--mono);
