@@ -37,7 +37,7 @@ def main():
     args = ap.parse_args()
     password = os.environ.get(args.password_env)
     if not password:
-        print("Missing password: set the environment variable " + args.password_env, file=sys.stderr)
+        print("Missing password: set the password environment variable (see --password-env)", file=sys.stderr)
         return 2
 
     local_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
