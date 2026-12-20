@@ -142,6 +142,13 @@ cloudchef/
 
 ---
 
+## Roadmap
+
+- **More providers:** add Microsoft 365 Unified Audit Log and GitHub Audit Log profiles to the normalization matrix.
+- **Deeper detections:** extend the findings set with persistence and privilege-escalation techniques mapped to MITRE ATT&CK.
+- **Case handoff:** import and export saved cases as portable bundles for analyst collaboration.
+- **Query polish:** saved Lucene-Lite queries and shareable URL-encoded filtered views.
+
 ## 👨‍💻 Author & License
 
 * Created and engineered with passion by **[Joe Shenouda](https://www.shenouda.nl)**.
