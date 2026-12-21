@@ -1,5 +1,8 @@
 # ▣ CloudChef — Cloud Security Log Parser
 
+Project page: [www.shenouda.nl/cloudchef](https://www.shenouda.nl/cloudchef/).
+
+
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/cloudchef/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/cloudchef)
 
 **v4 additions:** AWS GuardDuty, AWS VPC Flow Logs and GCP Audit Log providers (with sample files), MITRE ATT&CK technique mapping per finding, saved cases stored locally in the browser (load/delete), case report PDF export via print, and a second built-in demo scenario (GCP insider data exfiltration).
