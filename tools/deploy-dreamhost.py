@@ -3,15 +3,15 @@
 
 Usage:
     set DREAMHOST_PASS=...  (or pass --password-env MY_VAR)
-    python tools/deploy-dreamhost.py --host pdx1-shared-a1-25.dreamhost.com --user shenouda \
-        --remote /home/shenouda/shenouda.nl/cloudchef
+    python tools/deploy-dreamhost.py --host sftp.example.com --user deploy \
+        --remote /var/www/cloudchef
 
 The SSH host key is verified against the system known_hosts file (or --known-hosts).
 If the host is not listed yet, pin it first, for example:
-    ssh-keyscan -t ed25519,rsa pdx1-shared-a1-25.dreamhost.com >> ~/.ssh/known_hosts
+    ssh-keyscan -t ed25519,rsa sftp.example.com >> ~/.ssh/known_hosts
 
 The script uploads the runtime files (index.html, style.css, app.js, findings.js,
-parser.worker.js, examples/) after creating a timestamped backup of the remote
+i18n.js, parser.worker.js, examples/) after creating a timestamped backup of the remote
 directory in ~/backups on the hosting account (outside the web root).
 """
 import argparse
@@ -23,7 +23,7 @@ import time
 
 import paramiko
 
-FILES = ["index.html", "style.css", "app.js", "findings.js", "parser.worker.js", "screenshot.png"]
+FILES = ["index.html", "style.css", "app.js", "findings.js", "i18n.js", "parser.worker.js", "screenshot.png"]
 
 
 def main():

@@ -28,7 +28,8 @@
     if (r.errorCode || r.errorMessage) return true;
     if (r.outcome && r.outcome.result && /FAILURE|DENY/i.test(String(r.outcome.result))) return true;
     if (r.resultType && /fail/i.test(String(r.resultType))) return true;
-    if (r.status && typeof r.status === 'object' && /fail/i.test(String(r.status.value || ''))) return true;
+    if (r.status && typeof r.status === 'object' && (/fail/i.test(String(r.status.value || '')) || Number(r.status.errorCode) > 0)) return true;
+    if (r.ResultStatus && /fail|false|denied/i.test(String(r.ResultStatus))) return true;
     return false;
   }
   function groupBy(arr, keyFn) {
@@ -49,7 +50,9 @@
     tamper: /stoplogging|deletetrail|updatetrail|deletedetector|updatedetector|diagnosticsettings\/delete|delete.*activitylogalert|delete.*flowlog|stop.*logging|deletesink|delete.*sink/i,
     public: /putbucketpolicy|putbucketacl|putobjectacl|putaccountpublicaccessblock|deletepublicaccessblock|set-azstoragecontaineracl|allowblobpublicaccess/i,
     destructive: /delete(bucket|objects?|user|role|policy|trail|dbinstance|dbcluster|cluster|snapshot|table|cachecluster|vault|key|secret|group|queue|topic|function|stack)|terminateinstances|drop\s+table|purge|google\.storage\.objects\.delete|google\.storage\.buckets\.delete|storage\.objects\.delete/i,
-    readLike: /getobject|listobjects|download|export|getsecretvalue|downloadcredentials|read|select.*from|listbuckets|google\.storage\.objects\.(get|list)/i
+    readLike: /getobject|listobjects|download|export|getsecretvalue|downloadcredentials|read|select.*from|listbuckets|google\.storage\.objects\.(get|list)/i,
+    oauthConsent: /consent to application|add oauth2permissiongrant|add delegated permission grant|add app role assignment/i,
+    inboxRule: /new-inboxrule|set-inboxrule|set-mailbox/i
   };
 
 
@@ -70,7 +73,10 @@
       [/^GuardDuty:.*Exfiltration/i, 'T1530', 'Data from Cloud Storage'],
       [/^GuardDuty:.*BruteForce/i, 'T1110', 'Brute Force'],
       [/^GuardDuty:/, 'T1078', 'Valid Accounts'],
-      [/^Rejected network traffic/, 'T1046', 'Network Service Discovery']
+      [/^Rejected network traffic/, 'T1046', 'Network Service Discovery'],
+      [/^Suspected AiTM \/ token replay/, 'T1528', 'Steal Application Access Token'],
+      [/^OAuth application consent abuse/, 'T1550.001', 'Use Alternate Authentication Material: Application Access Token'],
+      [/^Suspicious inbox forwarding or hiding rule/, 'T1114.003', 'Email Collection: Email Forwarding Rule']
     ];
     for (var i = 0; i < map.length; i++) if (map[i][0].test(title)) return [{ id: map[i][1], name: map[i][2] }];
     return [];
@@ -189,6 +195,43 @@
         detail: 'VPC Flow Logs show repeated rejected connections from one source - likely port scanning or a misconfigured client.',
         evidence: evOf(arr[0]), query: 'ip:' + key });
     });
+
+    /* ---- Microsoft Entra ID AiTM / Token Replay (T1528) ---- */
+    var aitmHits = logs.filter(function (r) {
+      if (!('userPrincipalName' in r)) return false;
+      var risk = String(r.riskLevelDuringSignIn || r.riskLevelAggregated || '').toLowerCase();
+      var evTypes = Array.isArray(r.riskEventTypes) ? r.riskEventTypes.join(' ') : String(r.riskEventTypes || '');
+      var tokenType = String(r.incomingTokenType || '').toLowerCase();
+      if (risk === 'high' || /tokenissueranomaly|anomaloustoken|unfamiliarfeatures|anonymizedipaddress/i.test(evTypes)) return true;
+      if ((tokenType === 'primaryrefreshtoken' || tokenType === 'refreshtoken') && risk === 'medium') return true;
+      return false;
+    });
+    if (!aitmHits.length) {
+      var bySession = groupBy(logs.filter(function (r) { return ('userPrincipalName' in r) && r.sessionId; }), function (r) { return r.sessionId; });
+      bySession.forEach(function (arr) {
+        var ips = new Set(arr.map(function (x) { return x.__ip; }).filter(function (ip) { return ip && ip !== '\u2014'; }));
+        if (ips.size >= 2) aitmHits = aitmHits.concat(arr);
+      });
+    }
+    if (aitmHits.length) findings.push({ severity: 'critical', title: 'Suspected AiTM / token replay sign-in', count: aitmHits.length,
+      detail: 'Entra ID sign-in logs indicate high-risk session activity, anomalous token usage, or the same session token replayed from multiple IPs.',
+      evidence: evOf(aitmHits[0]), query: actorQuery(aitmHits[0].__actor) });
+
+    /* ---- Entra ID / M365 OAuth App Consent Abuse (T1550.001) ---- */
+    var oauthHits = logs.filter(function (r) { return RX.oauthConsent.test(act(r)); });
+    if (oauthHits.length) findings.push({ severity: 'high', title: 'OAuth application consent abuse', count: oauthHits.length,
+      detail: 'Delegated OAuth permissions or app role assignments were granted. Attackers abuse illicit OAuth apps to maintain persistent mailbox/Graph access without credentials.',
+      evidence: evOf(oauthHits[0]), query: actorQuery(oauthHits[0].__actor) });
+
+    /* ---- M365 Malicious Inbox Forwarding / Hiding Rules (T1114.003) ---- */
+    var inboxHits = logs.filter(function (r) {
+      if (!RX.inboxRule.test(act(r))) return false;
+      var rawParams = JSON.stringify(r.Parameters || r.ModifiedProperties || r);
+      return /forwardto|redirectto|forwardingsmtpaddress|deletemessage|markasread|movetofolder|rss\s*feeds|conversation\s*history/i.test(rawParams);
+    });
+    if (inboxHits.length) findings.push({ severity: 'high', title: 'Suspicious inbox forwarding or hiding rule', count: inboxHits.length,
+      detail: 'An Exchange Online inbox or mailbox rule configured external forwarding, redirection, or silent folder/delete hiding - a primary BEC persistence pattern.',
+      evidence: evOf(inboxHits[0]), query: actorQuery(inboxHits[0].__actor) });
 
     findings.forEach(function (f) { f.mitre = mitreFor(f.title); });
 
