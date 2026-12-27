@@ -2,14 +2,12 @@
 
 Project page: [www.shenouda.nl/cloudchef](https://www.shenouda.nl/cloudchef/).
 
-
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/joe-shenouda/joe-shenouda/main/assets/badges/scorecard-cloudchef.svg)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/cloudchef)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/Live%20demo-online-2ea44f?style=flat-square)](https://joe-shenouda.github.io/cloudchef/)
 
 **v4 additions:** AWS GuardDuty, AWS VPC Flow Logs and GCP Audit Log providers (with sample files), MITRE ATT&CK technique mapping per finding, saved cases stored locally in the browser (load/delete), case report PDF export via print, and a second built-in demo scenario (GCP insider data exfiltration).
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-[![CI](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml) [![Live demo](https://img.shields.io/badge/Live%20demo-online-2ea44f?style=flat-square)](https://joe-shenouda.github.io/cloudchef/)
 
 > A zero-dependency, 100% client-side log analysis console built specifically for AWS CloudTrail, Okta System Logs, and Azure Activity exports. 
 
@@ -172,4 +170,3 @@ The suite (`tests/cloudchef.test.mjs`, Node's built-in test runner, no dependenc
 - the parser worker detects and normalises the AWS CloudTrail, Okta System Log and Azure Activity sample files in `examples/`, unwraps `Records`/`records` envelopes and NDJSON lines, and reports an error for invalid input.
 
 `.github/workflows/ci.yml` runs `npm run lint` and `npm test` on Node 24 for every push and pull request.
-
