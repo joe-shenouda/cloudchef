@@ -5,7 +5,7 @@
   "description": "Zero-dependency, client-side cloud log analysis console for AWS CloudTrail, Okta and Azure Activity exports.",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "lint": "node --check app.js && node --check findings.js && node --check parser.worker.js"
+    "lint": "node --check app.js && node --check findings.js && node --check workbench.js && node --check parser.worker.js"
   },
   "license": "MIT"
 }

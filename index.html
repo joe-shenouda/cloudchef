@@ -67,6 +67,7 @@
   </div>
   <div class="header-actions">
     <span id="provider-badge" class="provider-badge">no log loaded</span>
+    <button id="workbench-btn" class="ghost-btn" title="Open Attack Graph, MITRE Heatmap, Sigma/KQL Generator & IOC Extractor">◈ Threat Workbench</button>
     <button id="save-case-btn" class="ghost-btn" title="Save this analysis locally in this browser">Save case</button>
     <button id="saved-cases-btn" class="ghost-btn" title="Open saved cases">Saved cases (<span id="saved-cases-count">0</span>)</button>
     <button id="reset-btn" class="ghost-btn" title="Clear all loaded data">Reset</button>
@@ -268,8 +269,44 @@
 
 </main>
 
+<!-- Threat Hunting Workbench Modal -->
+<div id="workbench-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Threat Hunting Workbench"
+     style="position:fixed;inset:0;z-index:200;background:rgba(2,6,23,0.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:18px;">
+  <div style="width:min(1040px,96vw);max-height:90vh;overflow-y:auto;background:#090f1d;border:1px solid #1e293b;border-radius:14px;padding:18px 20px;color:#e2e8f0;box-shadow:0 24px 64px rgba(0,0,0,0.65);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;border-bottom:1px solid #1e293b;padding-bottom:10px;">
+      <div>
+        <div style="font-size:16px;font-weight:800;color:#f8fafc;">◈ CloudChef Threat Hunting Workbench</div>
+        <div style="font-size:12px;color:#94a3b8;">100% in-browser correlation — click any graph node to pivot the main timeline</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="wb-export-nav-btn" type="button" class="ghost-btn">Export ATT&amp;CK Navigator JSON</button>
+        <button id="wb-export-ioc-btn" type="button" class="ghost-btn">Export IOCs JSON</button>
+        <button id="workbench-close" type="button" class="ghost-btn">Close</button>
+      </div>
+    </div>
+
+    <h3 style="margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#38bdf8;">Entity Attack Graph (Actor → Source IP → Action)</h3>
+    <div id="wb-graph-body" style="margin-bottom:16px;"></div>
+
+    <h3 style="margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#38bdf8;">MITRE ATT&amp;CK Tactic Heatmap</h3>
+    <div id="wb-mitre-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;"></div>
+
+    <h3 style="margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#38bdf8;">1-Click Detection-as-Code Rule Generator (Sigma YAML &amp; Sentinel KQL)</h3>
+    <div id="wb-rules-body" style="margin-bottom:16px;"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <h3 style="margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#38bdf8;">Extracted IOCs</h3>
+      <label style="font-size:12px;color:#cbd5e1;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+        <input id="wb-defang-toggle" type="checkbox" checked /> Defang IPs &amp; domains ([.])
+      </label>
+    </div>
+    <pre id="wb-iocs-body" style="margin:0;background:#020617;border:1px solid #1e293b;border-radius:8px;padding:10px;font-size:11.5px;color:#cbd5e1;white-space:pre-wrap;max-height:200px;overflow-y:auto;"></pre>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script src="findings.js"></script>
+<script src="workbench.js"></script>
 <script src="./i18n.js"></script>
 </body>
 </html>

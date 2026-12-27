@@ -7,9 +7,9 @@ Project page: [www.shenouda.nl/cloudchef](https://www.shenouda.nl/cloudchef/).
 [![CI](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml)
 [![Live demo](https://img.shields.io/badge/Live%20demo-online-2ea44f?style=flat-square)](https://joe-shenouda.github.io/cloudchef/)
 
-**v4 additions:** AWS GuardDuty, AWS VPC Flow Logs and GCP Audit Log providers (with sample files), MITRE ATT&CK technique mapping per finding, saved cases stored locally in the browser (load/delete), case report PDF export via print, and a second built-in demo scenario (GCP insider data exfiltration).
+**Threat Hunting Workbench additions:** Interactive **Entity Attack Graph** (Actor → Source IP → Action SVG with click-to-pivot filtering), **MITRE ATT&CK Tactic Heatmap + ATT&CK Navigator v4.5 JSON export**, **1-Click Sigma YAML & Microsoft Sentinel KQL rule generator** from any finding, and a **Bulk IOC Extractor & Defanger** (external IPs, IAM principals, ARNs, domains) — alongside AWS CloudTrail/GuardDuty/VPC Flow, Azure Activity, Entra ID Sign-In, M365 Unified Audit Log, GCP Audit, and Okta System Log support.
 
-> A zero-dependency, 100% client-side log analysis console built specifically for AWS CloudTrail, Okta System Logs, and Azure Activity exports. 
+> A zero-dependency, 100% client-side cloud threat-hunting and log analysis workbench.
 
 [**Live Application Demo**](https://joe-shenouda.github.io/cloudchef/)
 

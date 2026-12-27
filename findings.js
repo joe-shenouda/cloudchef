@@ -408,6 +408,6 @@
     });
   }
 
-  window.CloudChefFindings = { analyze: analyze, reset: reset, demoRecords: demoRecords, demoRecordsInsider: demoRecordsInsider, buildCaseReport: buildCaseReport, openReportPrint: openReportPrint };
+  window.CloudChefFindings = { analyze: analyze, reset: reset, getFindings: function () { return state.findings.slice(); }, demoRecords: demoRecords, demoRecordsInsider: demoRecordsInsider, buildCaseReport: buildCaseReport, openReportPrint: openReportPrint };
   init();
 })();
