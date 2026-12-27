@@ -1,0 +1,88 @@
+{
+  "value": [
+    {
+      "id": "signin-001",
+      "createdDateTime": "2026-12-20T08:12:00Z",
+      "userDisplayName": "Eva Jansen",
+      "userPrincipalName": "eva.jansen@contoso.example",
+      "appDisplayName": "Microsoft Office 365 Portal",
+      "ipAddress": "198.51.100.14",
+      "sessionId": "sess-aitm-991",
+      "conditionalAccessStatus": "success",
+      "riskLevelDuringSignIn": "none",
+      "riskEventTypes": [],
+      "incomingTokenType": "none",
+      "status": { "errorCode": 0, "failureReason": "Other." }
+    },
+    {
+      "id": "signin-002",
+      "createdDateTime": "2026-12-20T08:14:18Z",
+      "userDisplayName": "Eva Jansen",
+      "userPrincipalName": "eva.jansen@contoso.example",
+      "appDisplayName": "Microsoft Office 365 Portal",
+      "ipAddress": "203.0.113.88",
+      "sessionId": "sess-aitm-991",
+      "conditionalAccessStatus": "success",
+      "riskLevelDuringSignIn": "high",
+      "riskEventTypes": ["anomalousToken", "anonymizedIPAddress"],
+      "incomingTokenType": "primaryRefreshToken",
+      "status": { "errorCode": 0, "failureReason": "Other." }
+    },
+    {
+      "id": "signin-003",
+      "createdDateTime": "2026-12-20T08:16:05Z",
+      "userDisplayName": "Eva Jansen",
+      "userPrincipalName": "eva.jansen@contoso.example",
+      "appDisplayName": "Microsoft Graph Command Line Tools",
+      "ipAddress": "203.0.113.88",
+      "sessionId": "sess-aitm-991",
+      "conditionalAccessStatus": "success",
+      "riskLevelDuringSignIn": "high",
+      "riskEventTypes": ["tokenIssuerAnomaly"],
+      "incomingTokenType": "refreshToken",
+      "status": { "errorCode": 0, "failureReason": "Other." }
+    },
+    {
+      "id": "signin-004",
+      "createdDateTime": "2026-12-20T08:19:10Z",
+      "userDisplayName": "Admin Breakglass",
+      "userPrincipalName": "admin@contoso.example",
+      "appDisplayName": "Azure Portal",
+      "ipAddress": "203.0.113.88",
+      "sessionId": "sess-bf-1",
+      "conditionalAccessStatus": "failure",
+      "riskLevelDuringSignIn": "medium",
+      "riskEventTypes": [],
+      "incomingTokenType": "none",
+      "status": { "errorCode": 50126, "failureReason": "Invalid username or password." }
+    },
+    {
+      "id": "signin-005",
+      "createdDateTime": "2026-12-20T08:19:22Z",
+      "userDisplayName": "Admin Breakglass",
+      "userPrincipalName": "admin@contoso.example",
+      "appDisplayName": "Azure Portal",
+      "ipAddress": "203.0.113.88",
+      "sessionId": "sess-bf-2",
+      "conditionalAccessStatus": "failure",
+      "riskLevelDuringSignIn": "medium",
+      "riskEventTypes": [],
+      "incomingTokenType": "none",
+      "status": { "errorCode": 50126, "failureReason": "Invalid username or password." }
+    },
+    {
+      "id": "signin-006",
+      "createdDateTime": "2026-12-20T08:19:35Z",
+      "userDisplayName": "Admin Breakglass",
+      "userPrincipalName": "admin@contoso.example",
+      "appDisplayName": "Azure Portal",
+      "ipAddress": "203.0.113.88",
+      "sessionId": "sess-bf-3",
+      "conditionalAccessStatus": "failure",
+      "riskLevelDuringSignIn": "medium",
+      "riskEventTypes": [],
+      "incomingTokenType": "none",
+      "status": { "errorCode": 50126, "failureReason": "Invalid username or password." }
+    }
+  ]
+}

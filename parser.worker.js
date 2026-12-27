@@ -101,6 +101,26 @@ const PROVIDERS = {
     actor:  (r) => r.interfaceId || r.interface_id || r.accountId || r.account_id || '—',
     ip:     (r) => r.srcaddr || '—',
   },
+  entra_signin: {
+    label: 'Microsoft Entra ID Sign-In',
+    detect: (r) => ('userPrincipalName' in r) && (('createdDateTime' in r) || ('appDisplayName' in r) || ('conditionalAccessStatus' in r) || ('riskLevelDuringSignIn' in r)),
+    time:   (r) => r.createdDateTime || r.time || '',
+    action: (r) => {
+      const app = r.appDisplayName || r.resourceDisplayName || 'Entra Sign-In';
+      const err = r.status && typeof r.status === 'object' && Number(r.status.errorCode) > 0 ? ' (Failed)' : '';
+      return 'SignIn: ' + app + err;
+    },
+    actor:  (r) => r.userPrincipalName || r.userDisplayName || r.userId || '—',
+    ip:     (r) => r.ipAddress || '—',
+  },
+  m365_ual: {
+    label: 'Microsoft 365 Unified Audit Log',
+    detect: (r) => ('CreationTime' in r) && ('Operation' in r) && (('Workload' in r) || ('UserId' in r) || ('RecordType' in r)),
+    time:   (r) => r.CreationTime || '',
+    action: (r) => r.Operation || '—',
+    actor:  (r) => r.UserId || r.Actor || '—',
+    ip:     (r) => r.ClientIP || r.ClientIPAddress || '—',
+  },
   generic: {
     label: 'Generic JSON',
     detect: () => true,
@@ -115,6 +135,7 @@ const HIGH_RISK = [
   'delete','remove','terminate','destroy','putbucketpolicy','putbucketacl','putuserpolicy',
   'attachrolepolicy','createaccesskey','deactivatemfa','updateassumerolepolicy','consolelogin',
   'stoplogging','disable','revoke','password','createuser','deleteuser',
+  'new-inboxrule','set-inboxrule','set-mailbox','consent to application','oauth2permissiongrant','approleassignment',
 ];
 function isHighRisk(a) {
   if (!a) return false;
@@ -124,7 +145,7 @@ function isHighRisk(a) {
 
 function detectProvider(records) {
   const sample = records[0] || {};
-  for (const key of ['aws_cloudtrail','okta','azure_activity','gcp_audit','aws_guardduty','aws_vpc_flow']) {
+  for (const key of ['aws_cloudtrail','okta','entra_signin','m365_ual','azure_activity','gcp_audit','aws_guardduty','aws_vpc_flow']) {
     if (PROVIDERS[key].detect(sample)) return { key, profile: PROVIDERS[key] };
   }
   return { key: 'generic', profile: PROVIDERS.generic };

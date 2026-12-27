@@ -1,0 +1,68 @@
+[
+  {
+    "CreationTime": "2026-12-20T08:21:00Z",
+    "Id": "ual-001",
+    "Operation": "Consent to application",
+    "Workload": "AzureActiveDirectory",
+    "RecordType": 8,
+    "UserId": "eva.jansen@contoso.example",
+    "ClientIP": "203.0.113.88",
+    "ResultStatus": "Succeeded",
+    "ModifiedProperties": [
+      { "Name": "ConsentAction.Permissions", "NewValue": "Mail.ReadWrite Mail.Send offline_access" }
+    ]
+  },
+  {
+    "CreationTime": "2026-12-20T08:21:14Z",
+    "Id": "ual-002",
+    "Operation": "Add OAuth2PermissionGrant",
+    "Workload": "AzureActiveDirectory",
+    "RecordType": 8,
+    "UserId": "eva.jansen@contoso.example",
+    "ClientIP": "203.0.113.88",
+    "ResultStatus": "Succeeded",
+    "ModifiedProperties": [
+      { "Name": "DelegatedPermissionGrant.Scope", "NewValue": "Mail.Read Files.Read.All" }
+    ]
+  },
+  {
+    "CreationTime": "2026-12-20T08:23:40Z",
+    "Id": "ual-003",
+    "Operation": "New-InboxRule",
+    "Workload": "Exchange",
+    "RecordType": 1,
+    "UserId": "eva.jansen@contoso.example",
+    "ClientIP": "203.0.113.88",
+    "ResultStatus": "Succeeded",
+    "Parameters": [
+      { "Name": "Name", "Value": "..." },
+      { "Name": "SubjectContainsWords", "Value": "invoice;wire;payment" },
+      { "Name": "ForwardTo", "Value": "collector@external-drop.example" },
+      { "Name": "MarkAsRead", "Value": "True" },
+      { "Name": "MoveToFolder", "Value": "RSS Feeds" }
+    ]
+  },
+  {
+    "CreationTime": "2026-12-20T08:24:10Z",
+    "Id": "ual-004",
+    "Operation": "Set-Mailbox",
+    "Workload": "Exchange",
+    "RecordType": 1,
+    "UserId": "eva.jansen@contoso.example",
+    "ClientIP": "203.0.113.88",
+    "ResultStatus": "Succeeded",
+    "Parameters": [
+      { "Name": "ForwardingSmtpAddress", "Value": "smtp:archive@external-drop.example" }
+    ]
+  },
+  {
+    "CreationTime": "2026-12-20T08:25:02Z",
+    "Id": "ual-005",
+    "Operation": "MailItemsAccessed",
+    "Workload": "Exchange",
+    "RecordType": 50,
+    "UserId": "eva.jansen@contoso.example",
+    "ClientIP": "203.0.113.88",
+    "ResultStatus": "Succeeded"
+  }
+]
