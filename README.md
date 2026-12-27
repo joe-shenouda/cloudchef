@@ -13,9 +13,9 @@ Project page: [www.shenouda.nl/cloudchef](https://www.shenouda.nl/cloudchef/).
 
 [**Live Application Demo**](https://joe-shenouda.github.io/cloudchef/)
 
-![CloudChef dashboard with the built-in attack scenario loaded](screenshot.png)
+![CloudChef Threat Hunting Workbench: interactive actor to IP to action attack graph and a MITRE ATT&CK tactic heatmap over the built-in attack scenario](screenshot.png)
 
-![CloudChef demo: run the built-in attack scenario and explore the findings dashboard](demo.gif)
+![CloudChef demo: load the AWS credential compromise scenario, open the Threat Hunting Workbench and pivot the attack graph](demo.gif)
 
 ---
 
