@@ -5,13 +5,13 @@ Project page: [www.shenouda.nl/cloudchef](https://www.shenouda.nl/cloudchef/).
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/joe-shenouda/joe-shenouda/main/assets/badges/scorecard-cloudchef.svg)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/cloudchef)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![CI](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/cloudchef/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/Live%20demo-online-2ea44f?style=flat-square)](https://joe-shenouda.github.io/cloudchef/)
+[![Live demo](https://img.shields.io/badge/Live%20demo-online-2ea44f?style=flat-square)](https://www.shenouda.nl/cloudchef/)
 
 **Threat Hunting Workbench additions:** Interactive **Entity Attack Graph** (Actor → Source IP → Action SVG with click-to-pivot filtering), **MITRE ATT&CK Tactic Heatmap + ATT&CK Navigator v4.5 JSON export**, **1-Click Sigma YAML & Microsoft Sentinel KQL rule generator** from any finding, and a **Bulk IOC Extractor & Defanger** (external IPs, IAM principals, ARNs, domains) — alongside AWS CloudTrail/GuardDuty/VPC Flow, Azure Activity, Entra ID Sign-In, M365 Unified Audit Log, GCP Audit, and Okta System Log support.
 
 > A zero-dependency, 100% client-side cloud threat-hunting and log analysis workbench.
 
-[**Live Application Demo**](https://joe-shenouda.github.io/cloudchef/)
+[**Live Application Demo**](https://www.shenouda.nl/cloudchef/)
 
 ![CloudChef Threat Hunting Workbench: interactive actor to IP to action attack graph and a MITRE ATT&CK tactic heatmap over the built-in attack scenario](screenshot.png)
 
